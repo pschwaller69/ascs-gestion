@@ -331,8 +331,12 @@ final class EnLigne
                 $err['date_essai'] = 'Les cours d\'essai de cette activité commencent le ' . date('d/m/Y', strtotime($debut)) . ' : choisissez cette date ou une date suivante.';
                 $dateEssai = null;
             }
-        } elseif ($type === 'essai' && $debut > date('Y-m-d')) {
-            $dateEssai = $debut;
+        } elseif ($type === 'essai' && $choisies) {
+            // Sans date choisie : le prochain cours d'après les créneaux de l'activité (sinon le premier jour possible).
+            // Avant, la date restait vide et l'essai s'affichait « ce jour » chez l'animateur, même un jour sans cours.
+            $depuis = max($debut, date('Y-m-d'));
+            $prochain = (new Presences($this->pdo))->prochainesSeances((int) $choisies[0], $depuis, 1)[0] ?? null;
+            $dateEssai = $prochain ?? ($debut > date('Y-m-d') ? $debut : null);
         }
         $canal = Input::int($in, 'canal_id');
         if ($canal !== null && (int) $this->pdo->query('SELECT COUNT(*) FROM canal WHERE id = ' . $canal)->fetchColumn() === 0) {

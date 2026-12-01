@@ -331,7 +331,15 @@ final class Mailing
             $st->execute([$c['id']]);
             $this->pdo->prepare("UPDATE campagne SET statut = 'en_cours' WHERE id = ?")->execute([$c['id']]);
             $prendre = $this->pdo->prepare("UPDATE campagne_destinataire SET statut = 'en_envoi' WHERE id = ? AND statut = 'a_envoyer'");
+            // Refus relus au moment de l'envoi : une personne désinscrite après la préparation du brouillon ne reçoit rien.
+            // (Message important à une section : les désinscrits des mails d'information le reçoivent quand même, sauf refus de SMS.)
+            $refusMaintenant = ($section === null || $c['canal'] === 'sms') ? $this->refuses((string) $c['canal']) : [];
+            $retirer = $this->pdo->prepare("UPDATE campagne_destinataire SET statut = 'retire', erreur = ? WHERE id = ? AND statut = 'a_envoyer'");
             foreach ($st->fetchAll() as $d) {
+                if (isset($refusMaintenant[mb_strtolower(trim((string) $d['adresse']))]) || isset($refusMaintenant[(string) $d['adresse']])) {
+                    $retirer->execute(['désinscrit(e) depuis la préparation', $d['id']]);
+                    continue;
+                }
                 // Réservé avant l'envoi : si le traitement est coupé en route, le destinataire n'est pas servi une seconde fois.
                 $prendre->execute([$d['id']]);
                 if ($prendre->rowCount() !== 1) {

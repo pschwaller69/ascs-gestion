@@ -53,6 +53,23 @@ final class Reglements
         if ($d['date_reglement'] === null) {
             $err['date_reglement'] = Input::str($in, 'date_reglement', 10) === null ? 'Indiquez la date du règlement.' : 'Date invalide.';
         }
+        // Garde-fous contre les fautes de frappe : date loin de la saison, montant sans rapport avec l'inscription.
+        $st = $this->pdo->prepare('SELECT i.montant, sa.date_debut, sa.date_fin, sa.titre FROM inscription i JOIN saison sa ON sa.id = i.saison_id WHERE i.id = ?');
+        $st->execute([$inscriptionId]);
+        if ($ctx = $st->fetch()) {
+            if ($d['date_reglement'] !== null && $ctx['date_debut']) {
+                $min = date('Y-m-d', strtotime((string) $ctx['date_debut'] . ' -6 months'));
+                $fin = (string) ($ctx['date_fin'] ?: date('Y-m-d', strtotime((string) $ctx['date_debut'] . ' +1 year -1 day')));
+                $max = date('Y-m-d', strtotime($fin . ' +6 months'));
+                if ($d['date_reglement'] < $min || $d['date_reglement'] > $max) {
+                    $err['date_reglement'] = 'Date trop éloignée de la saison ' . $ctx['titre'] . ' (entre le ' . date('d/m/Y', strtotime($min)) . ' et le ' . date('d/m/Y', strtotime($max)) . ') : vérifiez l\'année.';
+                }
+            }
+            $plafond = max(2 * (float) $ctx['montant'], (float) $ctx['montant'] + 300);
+            if ($d['montant'] !== null && !isset($err['montant']) && abs((float) $d['montant']) > $plafond) {
+                $err['montant'] = 'Montant invraisemblable pour cette inscription (plus de ' . number_format($plafond, 2, ',', ' ') . ' €) : vérifiez la saisie.';
+            }
+        }
         return [$d, $err];
     }
 
@@ -71,6 +88,45 @@ final class Reglements
         $d['date_modification'] = date('Y-m-d H:i:s');
         $set = implode(',', array_map(static fn ($c) => "$c = ?", array_keys($d)));
         $this->pdo->prepare("UPDATE reglement SET $set WHERE id = ?")->execute([...array_values($d), $id]);
+    }
+
+    /** Remise de chèques qui contient ce règlement (id, date de pose), sinon null. */
+    public function remise(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT r.id, r.date_pose, r.date_depot FROM remise_cheque c JOIN remise r ON r.id = c.remise_id WHERE c.reglement_id = ?');
+        $st->execute([$id]);
+        return $st->fetch() ?: null;
+    }
+
+    /**
+     * Un chèque déjà mis dans une remise ne change plus (montant, moyen, n°, date) et ne se supprime pas :
+     * le bordereau et le rapprochement bancaire ne concorderaient plus. Seules les remarques restent modifiables.
+     * @param array<string,mixed> $nouveau valeurs nettoyées ; null pour une suppression
+     */
+    public function refusRemise(array $actuel, ?array $nouveau): ?string
+    {
+        $rem = $this->remise((int) $actuel['id']);
+        if (!$rem) {
+            return null;
+        }
+        $msg = 'Ce chèque fait partie de la remise n° ' . $rem['id'] . ' du ' . date('d/m/Y', strtotime((string) $rem['date_pose']))
+            . ' : retirez-le d\'abord de la remise (bouton « Retirer » sur la remise), puis ';
+        if ($nouveau === null) {
+            return $msg . 'supprimez-le.';
+        }
+        $norm = static fn ($v) => trim((string) $v);
+        foreach (['mode_reglement_id', 'identifiant'] as $c) {
+            if (array_key_exists($c, $nouveau) && $norm($nouveau[$c]) !== $norm($actuel[$c] ?? '')) {
+                return $msg . 'modifiez-le.';
+            }
+        }
+        if (array_key_exists('montant', $nouveau) && round((float) $nouveau['montant'], 2) !== round((float) $actuel['montant'], 2)) {
+            return $msg . 'modifiez-le.';
+        }
+        if (array_key_exists('date_reglement', $nouveau) && substr($norm($nouveau['date_reglement']), 0, 10) !== substr($norm($actuel['date_reglement'] ?? ''), 0, 10)) {
+            return $msg . 'modifiez-le.';
+        }
+        return null;
     }
 
     public function supprimer(int $id): void

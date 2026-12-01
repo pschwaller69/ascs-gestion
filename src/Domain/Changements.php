@@ -29,7 +29,8 @@ final class Changements
         $pr = new Presences($this->pdo);
         $cartes = array_merge(array_keys((new Cartes($this->pdo))->reglages()), (new Arrets($this->pdo))->sections());
         return array_values(array_map(static fn ($s) => $s + ['creneaux' => $pr->creneaux((int) $s['id'])],
-            array_filter($st->fetchAll(), static fn ($s) => !in_array((int) $s['id'], $cartes, true))));
+            // Les sections « Z … » sont d'anciennes sections techniques (essais, mairie…) : jamais proposées
+            array_filter($st->fetchAll(), static fn ($s) => !in_array((int) $s['id'], $cartes, true) && !preg_match('/^Z\s/iu', (string) $s['titre']))));
     }
 
     /**

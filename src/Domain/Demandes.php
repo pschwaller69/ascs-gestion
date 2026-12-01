@@ -195,6 +195,7 @@ final class Demandes
             }
             $insc = new Inscriptions($this->pdo);
             $creees = [];
+            $dejaInscrit = [];
             $essais = 0;
             if ($d['type'] === 'essai') {
                 // Cours d'essai : noté sur l'activité (listes de présence, fiche), sans inscription ni montant
@@ -209,6 +210,7 @@ final class Demandes
                 $exist = $insc->existante($adherentId, $sid, (int) $saison);
                 if ($exist) {
                     $creees[] = $exist;
+                    $dejaInscrit[] = $exist;
                     continue;
                 }
                 $rem = 'Demande en ligne ' . $d['reference']
@@ -239,7 +241,7 @@ final class Demandes
             }
             throw $e;
         }
-        return ['ok' => true, 'erreurs' => [], 'inscriptions' => $creees, 'reglements' => $reglements, 'essais' => $essais];
+        return ['ok' => true, 'erreurs' => [], 'inscriptions' => $creees, 'reglements' => $reglements, 'essais' => $essais, 'deja' => $dejaInscrit];
     }
 
     private function completer(int $adherentId, array $d): void

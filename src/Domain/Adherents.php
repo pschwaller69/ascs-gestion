@@ -145,4 +145,61 @@ final class Adherents
         $st->execute([$saisonId, ...$args]);
         return ['lignes' => $st->fetchAll(), 'total' => $total];
     }
+
+    /** Tables qui gardent une trace de l'adhérent (inscriptions, présences, demandes…), avec le nombre de lignes. */
+    public const TRACES = [
+        'inscription' => 'inscription(s)', 'presence' => 'présence(s)', 'demande' => 'demande(s) en ligne', 'helloasso_item' => 'adhésion(s) HelloAsso',
+        'cours_essai' => 'cours d\'essai', 'participant' => 'venue(s) sans inscription', 'campagne_destinataire' => 'envoi(s) de mailing',
+        'changement_cours' => 'changement(s) de cours', 'demande_reinscription' => 'réinscription(s)',
+    ];
+
+    /** @return array<string,int> libellé => nombre, pour ce qui empêche la suppression de la fiche */
+    public function traces(int $id): array
+    {
+        $out = [];
+        foreach (self::TRACES as $t => $lib) {
+            try {
+                $st = $this->pdo->prepare("SELECT COUNT(*) FROM `$t` WHERE adherent_id = ?");
+                $st->execute([$id]);
+                if (($n = (int) $st->fetchColumn()) > 0) {
+                    $out[$lib] = $n;
+                }
+            } catch (\PDOException) {
+                // table absente (base pas encore mise à jour) : rien à compter
+            }
+        }
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM fusion WHERE garde_id = ? OR fusionne_id = ?');
+        $st->execute([$id, $id]);
+        if (($n = (int) $st->fetchColumn()) > 0) {
+            $out['fusion(s) de fiches'] = $n;
+        }
+        return $out;
+    }
+
+    /**
+     * Supprime une fiche créée par erreur, seulement si elle n'a aucune trace (sinon : fusion avec la bonne fiche).
+     * Renvoie un message d'erreur, ou null si c'est fait.
+     */
+    public function supprimer(int $id): ?string
+    {
+        $t = $this->traces($id);
+        if ($t) {
+            return 'Fiche liée à ' . implode(', ', array_map(static fn ($l, $n) => "$n $l", array_keys($t), $t)) . ' : elle ne peut pas être supprimée. Si c\'est un doublon, fusionnez-la avec la bonne fiche.';
+        }
+        $this->pdo->beginTransaction();
+        try {
+            foreach (['adherent_canal', 'marque_adherent', 'contact_sync', 'reinscription_coupee'] as $tb) {
+                try {
+                    $this->pdo->prepare("DELETE FROM `$tb` WHERE adherent_id = ?")->execute([$id]);
+                } catch (\PDOException) {
+                }
+            }
+            $this->pdo->prepare('DELETE FROM adherent WHERE id = ?')->execute([$id]);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+        return null;
+    }
 }

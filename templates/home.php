@@ -23,6 +23,9 @@ $c = $tb['comptes'];
 <?php if ($stats['helloasso'] > 0): ?>
     <p class="flash flash-info"><a href="<?= e(url('/helloasso')) ?>"><?= (int) $stats['helloasso'] ?> adhésion<?= $stats['helloasso'] > 1 ? 's' : '' ?> HelloAsso à valider</a></p>
 <?php endif; ?>
+<?php if (($stats['changements'] ?? 0) > 0): ?>
+    <p class="flash flash-info"><a href="<?= e(url('/sections')) ?>#changements"><?= (int) $stats['changements'] ?> changement<?= $stats['changements'] > 1 ? 's' : '' ?> de cours fait<?= $stats['changements'] > 1 ? 's' : '' ?> par les animateurs à voir</a> (vérifier le tarif)</p>
+<?php endif; ?>
 <?php if ($stats['demandes'] > 0): ?>
     <p class="flash flash-info"><a href="<?= e(url('/demandes')) ?>"><?= (int) $stats['demandes'] ?> demande<?= $stats['demandes'] > 1 ? 's' : '' ?> d'inscription ou d'essai en ligne à traiter</a></p>
 <?php endif; ?>

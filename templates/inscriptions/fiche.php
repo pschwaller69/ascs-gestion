@@ -7,6 +7,11 @@
 </div>
 <p class="contexte">Adhérent : <a href="<?= e(url('/adherents/' . $i['adherent_id'])) ?>"><strong><?= e(trim(($i['nom'] ?? '') . ' ' . ($i['prenom'] ?? ''))) ?></strong></a>
     · <?= e($i['section']) ?> · saison <?= e($i['saison']) ?> · <?= pastille_solde((float) $i['montant'], (float) $i['regle']) ?></p>
+<?php foreach ($changementsCours ?? [] as $cc): ?>
+<p class="flash flash-info">Changement de cours le <?= e(dfr((string) $cc['date_changement'])) ?> par l'animateur : <?= e((string) $cc['de_titre']) ?> → <?= e((string) $cc['vers_titre']) ?>.
+    <?php if ((float) $cc['de_montant'] !== (float) $cc['vers_montant']): ?><strong>Tarif <?= e(money($cc['de_montant'])) ?> → <?= e(money($cc['vers_montant'])) ?> : le montant de l'inscription n'a pas été changé, à vérifier.</strong><?php endif; ?>
+    <a href="<?= e(url('/sections')) ?>#changements">Voir les changements</a></p>
+<?php endforeach; ?>
 <?php $action = url('/inscriptions/' . $i['id']); $adherentId = (int) $i['adherent_id']; $edition = true; require __DIR__ . '/_form.php'; ?>
 <h2>Règlements</h2>
 <?php if (!$reglements): ?><p class="vide">Aucun règlement enregistré.</p><?php else: ?>

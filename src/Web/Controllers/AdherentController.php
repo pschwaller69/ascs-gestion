@@ -130,11 +130,30 @@ final class AdherentController
             'inscriptions' => (new Inscriptions($this->app->pdo))->deAdherent($id),
             'venues' => (new \Ascs\Domain\Participants($this->app->pdo))->venuesDe($id, $this->app->saisonId()),
             'reglements' => (new Reglements($this->app->pdo))->deAdherent($id),
+            'traces' => $this->adherents->traces($id),
             'reinscription' => (static function ($pdo, int $id): array {
                 $ri = new \Ascs\Domain\Reinscription($pdo);
                 return ['lien' => $ri->saison() ? $ri->lien($id) : null, 'coupe' => $ri->coupe($id)];
             })($this->app->pdo, $id),
         ], trim(($a['nom'] ?? '') . ' ' . ($a['prenom'] ?? '')) ?: 'Fiche sans nom', 'accueil', $status);
+    }
+
+    /** Supprime une fiche créée par erreur (aucune inscription, présence, demande…). */
+    public function supprimer(array $p): void
+    {
+        $id = (int) $p['id'];
+        $a = $this->adherents->trouver($id);
+        if (!$a) {
+            $this->app->redirect('/adherents');
+        }
+        $err = $this->adherents->supprimer($id);
+        if ($err !== null) {
+            $this->app->flash('erreur', $err);
+            $this->app->redirect('/adherents/' . $id);
+        }
+        $this->app->flash('ok', 'Fiche ' . trim($a['nom'] . ' ' . $a['prenom']) . ' supprimée.'
+            . ($this->app->transition() ? ' Mode transition : si elle existe dans WinDev, elle reviendra au prochain import.' : ''));
+        $this->app->redirect('/adherents');
     }
 
     /** Lien de réinscription de la fiche : couper ou rétablir. */

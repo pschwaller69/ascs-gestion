@@ -1,5 +1,6 @@
 <?php $edition = $r !== null; $reste = round((float) $i['montant'] - (float) $i['regle'], 2); ?>
 <h1><?= $edition ? 'Règlement' : 'Nouveau règlement' ?><?= $edition ? ' <small>n° ' . (int) $r['id'] . '</small>' : '' ?></h1>
+<?php if (!empty($remise)): ?><p class="flash flash-info" role="status">Chèque mis dans la <a href="<?= e(url('/remises/' . $remise['id'])) ?>">remise n° <?= (int) $remise['id'] ?> du <?= e(dfr((string) $remise['date_pose'])) ?></a> : montant, moyen, n° et date ne sont plus modifiables ici (seules les remarques). Pour le corriger, retirez-le d'abord de la remise.</p><?php endif; ?>
 <p class="contexte">
     <a href="<?= e(url('/adherents/' . $i['adherent_id'])) ?>"><strong><?= e(trim(($i['nom'] ?? '') . ' ' . ($i['prenom'] ?? ''))) ?></strong></a>
     · <a href="<?= e(url('/inscriptions/' . $i['id'])) ?>"><?= e($i['section']) ?> (<?= e($i['saison']) ?>)</a>
@@ -48,7 +49,7 @@
         <a class="btn" href="<?= e(url('/inscriptions/' . $i['id'])) ?>">Annuler</a>
     </div>
 </form>
-<?php if ($edition): ?>
+<?php if ($edition && empty($remise)): ?>
 <form method="post" action="<?= e(url('/reglements/' . $r['id'] . '/supprimer')) ?>" class="zone-danger" data-confirmer="Supprimer ce règlement ?">
     <?= csrf_field() ?><button type="submit" class="btn btn-danger">Supprimer ce règlement</button>
 </form>

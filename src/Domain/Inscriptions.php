@@ -28,6 +28,19 @@ final class Inscriptions
         return array_values(array_filter($l, static fn ($s) => (int) $s['id'] === $garder || !in_array((int) $s['id'], $arretees, true)));
     }
 
+    /** Montant maximal plausible d'une inscription : 3 fois le tarif de la section (+ 300 € d'options), 2 000 € sans tarif. */
+    public static function plafondMontant(\PDO $pdo, int $sectionId): ?float
+    {
+        $st = $pdo->prepare('SELECT montant FROM section WHERE id = ?');
+        $st->execute([$sectionId]);
+        $t = $st->fetchColumn();
+        if ($t === false) {
+            return null;
+        }
+        $t = (float) $t;
+        return $t > 0 ? round(max(3 * $t, $t + 300), 2) : 2000.0;
+    }
+
     public function trouver(int $id): ?array
     {
         $st = $this->pdo->prepare(
@@ -77,6 +90,9 @@ final class Inscriptions
             $err['montant'] = 'Montant invalide (exemple : 120 ou 120,50).';
         } elseif ((float) $d['montant'] < 0) {
             $err['montant'] = 'Le montant ne peut pas être négatif.';
+        } elseif (!isset($err['section_id']) && ($plafond = self::plafondMontant($this->pdo, (int) $d['section_id'])) !== null && (float) $d['montant'] > $plafond) {
+            // Garde-fou contre la faute de frappe (999999 au lieu de 99,99) : elle fausserait tout le tableau de bord.
+            $err['montant'] = 'Montant invraisemblable pour cette section (plus de ' . number_format($plafond, 2, ',', ' ') . ' €) : vérifiez la saisie.';
         }
         if (!isset($err['section_id']) && $d['section_id'] !== null && (new Arrets($this->pdo))->estArretee((int) $d['section_id'])) {
             $avant = null;

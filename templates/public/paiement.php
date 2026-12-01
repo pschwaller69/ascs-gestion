@@ -20,7 +20,7 @@ if ($etat === 'inconnu'): ?>
     <p class="recap-total"><span>Reste à régler</span><strong><?= e(money($montant)) ?></strong></p>
     <p>Paiement par carte bancaire sur la page sécurisée de HelloAsso, la plateforme de paiement de l'association.</p>
 <?php if (!empty($garanties)): ?>
-    <p class="flash flash-info garantie-aide"><?php foreach ($garanties as $g): ?>Garantie de votre <?= e(mb_strtolower($g['libelle'])) ?> : <?= e(money($g['montant'])) ?> seront programmés sur la même carte le <?= e(dfr($g['date'])) ?>, en plus. Ce prélèvement est annulé dès que l'aide est confirmée par la mairie ; il n'est fait que si elle est refusée.<br><?php endforeach; ?></p>
+    <p class="flash flash-info garantie-aide"><?php foreach ($garanties as $g): ?>Garantie de votre <?= e(mb_strtolower($g['libelle'])) ?> : <?= e(money($g['montant'])) ?> seront programmés sur la même carte le <?= e(dfr($g['date'])) ?>, en plus. Ce prélèvement est annulé dès que l'aide est confirmée par <?= e(Ascs\Domain\Bulletin::organismeAide((string) $g['aide'])) ?> ; il n'est fait que si elle est refusée.<br><?php endforeach; ?></p>
 <?php endif; ?>
 
     <div class="note-contribution" role="note"><strong>Pas de frais à payer à HelloAsso.</strong> Au moment de payer, HelloAsso ajoute une « contribution volontaire » à son fonctionnement, souvent cochée d'office. Elle n'est pas obligatoire et ne va pas à l'association : modifiez-la et mettez 0 € pour ne payer que la cotisation.</div>

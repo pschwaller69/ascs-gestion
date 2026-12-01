@@ -103,6 +103,7 @@ $router->get('/adherents/{id}', [AdherentController::class, 'fiche']);
 $router->get('/adherents/{id}/fusion/{autre}', [AdherentController::class, 'fusion']);
 $router->post('/adherents/{id}/fusion/{autre}', [AdherentController::class, 'fusionner']);
 $router->post('/adherents/{id}/reinscription', [AdherentController::class, 'reinscription']);
+$router->post('/adherents/{id}/supprimer', [AdherentController::class, 'supprimer']);
 $router->post('/adherents/{id}', [AdherentController::class, 'modifier']);
 
 $router->get('/inscriptions', [InscriptionController::class, 'index']);

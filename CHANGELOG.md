@@ -3,6 +3,25 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.27.0
+
+Corrections après la campagne de tests du 01/12/2026.
+
+- Présences : une séance future ou hors saison est refusée avec un message, au lieu d'être enregistrée à la date du jour (ce qui écrasait les présences déjà notées ce jour-là). Même règle pour « Ajouter une personne non inscrite ».
+- Paiement en ligne HelloAsso : garanties des aides et échéances ramenées au 27 du mois au plus tard (HelloAsso refusait « Aucune échéance après le 27 de chaque mois » : avec un Pass'Sport ou un coupon, le paiement ne s'ouvrait jamais). Calcul « +1 mois » sans débordement (31/01 → 27/02, plus 03/03). Échec d'ouverture inscrit au Journal des erreurs.
+- Texte des garanties : l'aide est confirmée par la mairie (coupons), l'organisme du Pass'Sport ou la Région, au lieu de « la mairie » pour toutes.
+- Demande en ligne (bureau) : « Lien de paiement » affiché avec « Copier le lien », pour le renvoyer à une famille dont la session HelloAsso a expiré.
+- Remises de chèques : un chèque mis dans une remise ne peut plus être modifié (montant, moyen, n°, date) ni supprimé, ni son inscription supprimée ; message renvoyant au bouton « Retirer » de la remise. Les remarques restent modifiables.
+- Garde-fous de saisie : inscription au-delà de 3 fois le tarif de la section (+ 300 €) refusée ; règlement daté à plus de 6 mois de la saison, ou de plus de 2 fois le montant de l'inscription (+ 300 €), refusé. Les remboursements (montants négatifs) restent possibles.
+- Facture : « Réglée le » prend la date du dernier règlement déjà encaissé (jamais un règlement à venir) ; total des règlements et trop-perçu affichés.
+- Cours d'essai sans date choisie : placé au prochain cours d'après les créneaux (et plus « ce jour ») ; la page de fin indique le jour et l'heure. Texte d'accueil du formulaire d'essai cohérent avec la validation automatique.
+- Changements de cours faits par les animateurs : alerte sur le tableau de bord tant qu'ils ne sont pas vus, et mention sur l'inscription avec l'écart de tarif. Les sections « Z … » ne sont plus proposées comme nouveau cours.
+- Adhérents : « Supprimer cette fiche » pour une fiche créée par erreur, seulement sans inscription, présence, demande, envoi… (sinon : fusion avec la bonne fiche).
+- Mailings : les désinscriptions faites après la préparation du brouillon sont relues à l'envoi (destinataire retiré).
+- Validation d'une demande dont l'activité était déjà inscrite : « rien de créé en double » au lieu de « Inscription créée ».
+- Import de relevé : une ligne à date invalide est signalée (« Ligne N ignorée (date invalide) ») au lieu de disparaître.
+- Venues sans inscription : téléphone saisi par l'animateur mis en forme (06 12 34 56 78).
+
 ## 0.26.0
 
 - Justificatifs (mini-GED) : les documents de SharePoint (dossiers « Compte » et « Chèques » de la bibliothèque de l'association) sont indexés par Microsoft Graph, en lecture seule ; ils restent dans SharePoint. L'application garde le nom, le dossier, la date, le tiers et le type lus dans le nom du fichier (« JJ.MM.AA - TIERS - … », remises de chèques, extraits et factures de commissions de la banque, photos de chèques), et les montants lus dans le texte des PDF (pas dans les scans).

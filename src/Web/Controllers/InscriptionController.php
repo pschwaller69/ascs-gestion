@@ -123,6 +123,12 @@ final class InscriptionController
         if (!$i) {
             return $this->introuvable();
         }
+        $st = $this->app->pdo->prepare('SELECT MIN(c.remise_id) FROM remise_cheque c JOIN reglement r ON r.id = c.reglement_id WHERE r.inscription_id = ?');
+        $st->execute([$id]);
+        if ($remiseId = $st->fetchColumn()) {
+            $this->app->flash('erreur', 'Un chèque de cette inscription fait partie de la remise n° ' . $remiseId . ' : retirez-le d\'abord de la remise, puis supprimez l\'inscription.');
+            $this->app->redirect('/inscriptions/' . $id);
+        }
         if (empty($_POST['confirme'])) {
             $nb = count((new Reglements($this->app->pdo))->deInscription($id));
             return $this->app->render('inscriptions/suppression', ['i' => $i, 'nbReglements' => $nb], 'Supprimer l\'inscription');
@@ -166,6 +172,13 @@ final class InscriptionController
         return $this->app->render('inscriptions/fiche', [
             'i' => $i, 'd' => $d, 'err' => $err, 'sections' => $this->insc->sections((int) $i['section_id']), 'saisons' => $this->saisons(),
             'reglements' => $r->deInscription((int) $i['id']),
+            'changementsCours' => (function () use ($i) {
+                $st = $this->app->pdo->prepare('SELECT c.*, d.titre AS de_titre, v.titre AS vers_titre, d.montant AS de_montant, v.montant AS vers_montant
+                    FROM changement_cours c LEFT JOIN section d ON d.id = c.de_section_id LEFT JOIN section v ON v.id = c.vers_section_id
+                    WHERE c.inscription_id = ? AND c.annule = 0 ORDER BY c.id DESC');
+                $st->execute([(int) $i['id']]);
+                return $st->fetchAll();
+            })(),
             'rillieux' => self::rillieux($this->adh->trouver((int) $i['adherent_id']) ?? []),
             'envois' => (new \Ascs\Mail\Envoi($this->app->pdo))->historique((int) $i['id']),
             'mailFacture' => (string) ($this->adh->trouver((int) $i['adherent_id'])['mail'] ?? ''),

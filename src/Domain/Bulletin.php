@@ -172,7 +172,20 @@ TXT;
 
     public function garantieAide(string $cle): ?string
     {
-        return self::dateDansSaison($this->reglageAide($cle, 'garantie'), $this->anneeSaison());
+        $d = self::dateDansSaison($this->reglageAide($cle, 'garantie'), $this->anneeSaison());
+        // Prélevée comme échéance HelloAsso : jamais après le 27 du mois (refus de HelloAsso sinon).
+        return $d === null ? null : \Ascs\HelloAsso\PaiementEnLigne::jourAutorise(new \DateTimeImmutable($d))->format('Y-m-d');
+    }
+
+    /** Qui confirme l'aide (texte des garanties) : la mairie, l'État ou la Région. */
+    public static function organismeAide(string $cle): string
+    {
+        return match ($cle) {
+            'coupon_sport', 'coupon_culture' => 'la mairie',
+            'pass_sport' => 'l\'organisme du Pass\'Sport',
+            'pass_region', 'pass_senior' => 'la Région',
+            default => 'l\'organisme qui la verse',
+        };
     }
 
     /** Aides proposées dans le formulaire aujourd'hui (date limite non dépassée), avec leur date limite. */

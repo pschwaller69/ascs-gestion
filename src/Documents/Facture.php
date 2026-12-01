@@ -90,6 +90,7 @@ final class Facture
         $encaisse = 0.0;
         $prevu = 0.0;
         $derniere = null;
+        $derniereEncaissee = null;
         if ($regs) {
             $pdf->Ln(7);
             $pdf->SetFont('Helvetica', 'B', 11);
@@ -100,6 +101,9 @@ final class Facture
                 $venir = $d > $auj;
                 $venir ? $prevu += (float) $g['montant'] : $encaisse += (float) $g['montant'];
                 $derniere = max($derniere ?? '', $d);
+                if (!$venir) {
+                    $derniereEncaissee = max($derniereEncaissee ?? '', $d);
+                }
                 $moyen = (string) $g['mode'] . (in_array((int) $g['mode_reglement_id'], [6, 8], true) && Reglements::detailAide((int) $g['mode_reglement_id'], (string) $g['identifiant']) !== ''
                     ? ' (' . Reglements::detailAide((int) $g['mode_reglement_id'], (string) $g['identifiant']) . ')' : '');
                 $pdf->Cell(30, 6.5, self::t(self::date($d)), 'B');
@@ -111,13 +115,21 @@ final class Facture
         $pdf->SetFont('Helvetica', 'B', 11);
         $montant = (float) $i['montant'];
         if ($montant > 0 && $encaisse >= $montant - 0.005) {
-            $etat = 'Réglée le ' . self::date((string) $derniere) . '.';
+            // Date du dernier règlement déjà encaissé, jamais celle d'un règlement à venir.
+            $etat = 'Réglée le ' . self::date((string) $derniereEncaissee) . '.';
         } elseif ($montant > 0 && $encaisse + $prevu >= $montant - 0.005) {
             $etat = 'Réglée en totalité : ' . self::euros($encaisse) . ' encaissés, ' . self::euros($prevu) . ' à encaisser (dernière échéance le ' . self::date((string) $derniere) . ').';
         } elseif ($montant <= 0) {
             $etat = 'Inscription gratuite.';
         } else {
             $etat = 'Réglé à ce jour : ' . self::euros($encaisse + $prevu) . '. Reste à régler : ' . self::euros($montant - $encaisse - $prevu) . '.';
+        }
+        $total = round($encaisse + $prevu, 2);
+        if (count($regs) > 1) {
+            $etat = 'Total des règlements : ' . self::euros($total) . '. ' . $etat;
+        }
+        if ($montant > 0 && $total - $montant > 0.005) {
+            $etat .= ' Trop-perçu : ' . self::euros($total - $montant) . ' (à rembourser ou à reporter).';
         }
         $pdf->MultiCell(174, 6, self::t($etat));
 

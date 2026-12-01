@@ -37,6 +37,12 @@ final class HomeController
         } catch (\PDOException) {
             $stats['demandes'] = 0;
         }
+        try {
+            // Changements de cours faits par les animateurs, pas encore vus par le bureau (tarif parfois différent)
+            $stats['changements'] = (int) $one($pdo, 'SELECT COUNT(*) FROM changement_cours WHERE saison_id = ? AND vu = 0 AND annule = 0', [$sid]);
+        } catch (\PDOException) {
+            $stats['changements'] = 0;
+        }
         $st = new \Ascs\Domain\Statistiques($pdo);
         $tb = [
             'saisons' => $st->inscritsTroisSaisons($sid),

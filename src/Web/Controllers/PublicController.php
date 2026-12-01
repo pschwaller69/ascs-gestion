@@ -165,7 +165,8 @@ final class PublicController
             $titre = (string) preg_replace('/^Z\s*ESSAI\s*/iu', '', (string) $s['titre']);
             if ($type === 'essai') {
                 $jour = $d['date_essai'] ?: null;
-                $quand = $jour ? 'cours d\'essai le ' . dfr($jour) : 'cours d\'essai dès maintenant, au prochain cours';
+                $heure = $jour ? (new \Ascs\Domain\Presences($this->app->pdo))->creneauDuJour((int) $s['id'], $jour) : '';
+                $quand = $jour ? 'cours d\'essai le ' . dfr($jour) . ($heure !== '' ? ' (' . $heure . ')' : '') : 'cours d\'essai dès maintenant, au prochain cours';
             } else {
                 $quand = $s['reprise'] ? 'reprise des cours le ' . dfr($s['reprise']) : '';
             }

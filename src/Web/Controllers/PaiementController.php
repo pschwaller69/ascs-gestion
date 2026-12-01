@@ -77,6 +77,8 @@ final class PaiementController
             ]);
         } catch (\Throwable $e) {
             error_log('ASCS paiement en ligne ' . $d['reference'] . ' : ' . $e->getMessage());
+            // Visible par le bureau dans Paramétrage > Journal des erreurs (en plus de la fiche de la demande).
+            \Ascs\Web\Erreurs::consigner(new \RuntimeException('Paiement en ligne ' . $d['reference'] . ' non ouvert : ' . $e->getMessage(), 0, $e));
             return $this->page($d, 'a_payer', 'Le paiement en ligne n\'a pas pu être ouvert. Réessayez dans quelques minutes, ou réglez auprès du bureau.', 502);
         }
         if (!preg_match('#^https://#i', $url)) {

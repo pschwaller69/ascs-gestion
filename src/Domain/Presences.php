@@ -158,6 +158,19 @@ final class Presences
         return $out;
     }
 
+    /** Créneau(x) de l'activité ce jour-là (« Vendredi 18:00 »), ou '' sans créneau ce jour. */
+    public function creneauDuJour(int $sectionId, string $date): string
+    {
+        $j = (int) date('N', strtotime($date));
+        $l = [];
+        foreach ((new Referentiel($this->pdo))->creneaux($sectionId) as $c) {
+            if ((int) $c['jour'] === $j) {
+                $l[] = (Referentiel::JOURS[$j] ?? '') . ($c['heure_debut'] ? ' ' . substr((string) $c['heure_debut'], 0, 5) : '');
+            }
+        }
+        return implode(', ', $l);
+    }
+
     /** @return array<int,bool> adhérent => présent, pour une séance */
     public function seance(int $sectionId, int $saisonId, string $date): array
     {

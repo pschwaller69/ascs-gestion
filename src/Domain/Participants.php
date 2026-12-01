@@ -89,6 +89,10 @@ final class Participants
         $nom = mb_substr(trim(preg_replace('/\s+/', ' ', $nom) ?? ''), 0, 100);
         $prenom = mb_substr(trim(preg_replace('/\s+/', ' ', $prenom) ?? ''), 0, 100);
         $tel = mb_substr(trim($tel), 0, 30);
+        $chiffres = preg_replace('/\D/', '', $tel) ?? '';
+        if (strlen($chiffres) === 10 && $chiffres[0] === '0') {
+            $tel = implode(' ', str_split($chiffres, 2)); // 0612345678 → 06 12 34 56 78, comme les fiches
+        }
         if ($nom === '' || $prenom === '') {
             return 'Indiquez le nom et le prénom.';
         }

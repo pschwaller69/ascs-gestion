@@ -77,3 +77,9 @@ $tabs = ['adherent' => 'Adhérent', 'inscriptions' => 'Inscriptions (' . count($
     </table></div>
     <?php endif; ?>
 <?php endif; ?>
+<?php if (isset($traces) && !$traces): ?>
+<form method="post" action="<?= e(url('/adherents/' . $a['id'] . '/supprimer')) ?>" class="zone-danger" data-confirmer="Supprimer définitivement la fiche <?= e(trim($a['nom'] . ' ' . $a['prenom'])) ?> ?">
+    <?= csrf_field() ?><button type="submit" class="btn btn-danger">Supprimer cette fiche</button>
+    <small class="aide">Possible seulement pour une fiche sans inscription, présence ni demande (créée par erreur). Un doublon avec un historique se fusionne avec la bonne fiche.</small>
+</form>
+<?php endif; ?>

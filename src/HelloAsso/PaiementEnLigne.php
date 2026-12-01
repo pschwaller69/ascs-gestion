@@ -15,7 +15,7 @@ use RuntimeException;
  *
  *  1. La personne a choisi « Carte bancaire » comme seul moyen de paiement : la page de confirmation
  *     (et le mail) proposent de payer tout de suite le reste à régler, en 1 fois ou en 2–3 fois
- *     (échéances mensuelles, la dernière au plus tard le 31/12).
+ *     (échéances mensuelles, au plus tard le 27 du mois — limite HelloAsso — et la dernière au plus tard le 31/12).
  *  2. L'application ouvre une intention de paiement HelloAsso et y envoie la personne.
  *  3. Au retour (puis par la notification HelloAsso et la tâche automatique), la commande est relue sur l'API.
  *  4. Les paiements deviennent des règlements « HelloAsso » dès que le bureau a validé la demande
@@ -173,6 +173,10 @@ final class PaiementEnLigne
                 continue;
             }
             $date = $b->garantieAide($a['cle']);
+            if ($date !== null) {
+                // HelloAsso refuse toute échéance après le 27 du mois : la garantie est avancée au 27.
+                $date = self::jourAutorise(new DateTimeImmutable($date))->format('Y-m-d');
+            }
             if ($date !== null && $date > $auj && (float) $a['montant'] > 0) {
                 $out[] = ['aide' => $a['cle'], 'libelle' => $a['libelle'], 'montant' => (float) $a['montant'], 'date' => $date];
             }
@@ -215,9 +219,27 @@ final class PaiementEnLigne
         $part = intdiv($centimes, $fois);
         $terms = [];
         for ($i = 1; $i < $fois; $i++) {
-            $terms[] = ['amount' => $part, 'date' => $depuis->modify("+$i month")->format('Y-m-d\T12:00:00P')];
+            $terms[] = ['amount' => $part, 'date' => self::moisPlus($depuis, $i)->format('Y-m-d\T12:00:00P')];
         }
         return $terms;
+    }
+
+    /** Dernier jour du mois accepté par HelloAsso pour une échéance (« Aucune échéance après le 27 de chaque mois »). */
+    public const JOUR_MAX = 27;
+
+    /** Ramène une date au 27 du même mois si elle tombe après. */
+    public static function jourAutorise(DateTimeImmutable $d): DateTimeImmutable
+    {
+        $j = (int) $d->format('j');
+        return $j > self::JOUR_MAX ? $d->setDate((int) $d->format('Y'), (int) $d->format('n'), self::JOUR_MAX) : $d;
+    }
+
+    /** Même jour N mois plus tard, sans débordement (31/01 + 1 mois = 28/02, pas 03/03), puis au plus le 27. */
+    public static function moisPlus(DateTimeImmutable $d, int $n): DateTimeImmutable
+    {
+        $premier = $d->setDate((int) $d->format('Y'), (int) $d->format('n'), 1)->modify("+$n month");
+        $jour = min((int) $d->format('j'), (int) $premier->format('t'), self::JOUR_MAX);
+        return $premier->setDate((int) $premier->format('Y'), (int) $premier->format('n'), $jour);
     }
 
     /**

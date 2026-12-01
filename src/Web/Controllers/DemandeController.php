@@ -58,6 +58,9 @@ final class DemandeController
         return $this->app->render('demandes/fiche', [
             'paiements' => (new \Ascs\HelloAsso\PaiementEnLigne($this->app->pdo))->historique((int) $d['id']),
             'encaisse' => (new \Ascs\HelloAsso\PaiementEnLigne($this->app->pdo))->encaisse((int) $d['id']),
+            // Lien à renvoyer à la famille (session HelloAsso expirée, mail perdu) : tant que rien n'est payé.
+            'lienPaiement' => ($pel = new \Ascs\HelloAsso\PaiementEnLigne($this->app->pdo))->actif() && \Ascs\HelloAsso\PaiementEnLigne::montantDu($d) !== null && !$pel->paye((int) $d['id'])
+                ? \Ascs\Web\App::urlAbsolue('/paiement/' . \Ascs\HelloAsso\PaiementEnLigne::jeton((string) $d['reference'])) : null,
             'd' => $d, 'candidats' => $candidats, 'choix' => $choix, 'fiche' => $fiche, 'err' => $err, 'post' => $post,
             'saisons' => $this->app->pdo->query('SELECT id, titre FROM saison ORDER BY date_debut DESC, id DESC')->fetchAll(),
             'niveaux' => DuplicateFinder::NIVEAUX, 'inscriptions' => $inscriptions, 'lien' => $lien, 'changements' => $changements,
@@ -94,7 +97,7 @@ final class DemandeController
             }
         }
         $this->alertesPlaces(array_map('intval', $r['inscriptions']));
-        $this->app->flash($devis !== '' && str_contains($devis, 'NON') ? 'erreur' : 'ok', (!empty($r['essais']) ? 'Cours d\'essai enregistré : il apparaît sur la liste de présence de l\'animateur.' : ($n > 1 ? "$n inscriptions créées." : 'Inscription créée.')) . ($nr ? " $nr règlement(s) HelloAsso (paiement en ligne) enregistré(s)." : '') . $devis);
+        $this->app->flash($devis !== '' && str_contains($devis, 'NON') ? 'erreur' : 'ok', (!empty($r['essais']) ? 'Cours d\'essai enregistré : il apparaît sur la liste de présence de l\'animateur.' : self::messageInscriptions($n, count($r['deja'] ?? []))) . ($nr ? " $nr règlement(s) HelloAsso (paiement en ligne) enregistré(s)." : '') . $devis);
         $suivante = $this->app->pdo->query("SELECT id FROM demande WHERE statut = 'a_traiter' ORDER BY cree_le LIMIT 1")->fetchColumn();
         if (($_POST['suite'] ?? '') === 'suivante' && $suivante !== false) {
             $this->app->redirect('/demandes/' . $suivante);
@@ -172,5 +175,16 @@ final class DemandeController
         $ok = $this->dem->retablir((int) $p['id']);
         $this->app->flash($ok ? 'ok' : 'erreur', $ok ? 'Demande remise à traiter.' : 'Action impossible.');
         $this->app->redirect('/demandes/' . (int) $p['id']);
+    }
+
+    /** « 2 inscriptions créées », ou « déjà inscrit » quand l'inscription existait (rien n'est créé en double). */
+    private static function messageInscriptions(int $n, int $deja): string
+    {
+        $nouvelles = max(0, $n - $deja);
+        $m = $nouvelles === 0 ? '' : ($nouvelles > 1 ? "$nouvelles inscriptions créées." : 'Inscription créée.');
+        if ($deja > 0) {
+            $m .= ($m !== '' ? ' ' : '') . ($deja > 1 ? "$deja activités demandées étaient déjà inscrites cette saison : rien de créé en double." : 'Activité déjà inscrite cette saison : rien de créé en double.');
+        }
+        return $m;
     }
 }

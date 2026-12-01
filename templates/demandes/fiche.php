@@ -37,6 +37,13 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
             <?php endif; ?>
             <tr><th>Règlement prévu</th><td><?= e(preg_replace('/^Règlement prévu : | ; assurance.*$/u', '', Ascs\Domain\Bulletin::resumeReglement($c))) ?>
                 <?php $r = $c['recap']; ?><br><small>Total <?= e(money($r['total'])) ?><?= $r['aides'] ? ', aides ' . e(money(array_sum(array_column($r['aides'], 'montant')))) : '' ?><?= $r['frais'] ? ', frais ANCV ' . e(money($r['frais'])) : '' ?> : reste annoncé <strong><?= e(money($r['reste'])) ?></strong></small></td></tr>
+            <?php if (!empty($lienPaiement)): ?>
+            <tr><th>Lien de paiement</th><td>
+                <a href="<?= e($lienPaiement) ?>" target="_blank" rel="noopener"><?= e($lienPaiement) ?></a>
+                <button type="button" class="btn btn-petit" data-copier="<?= e($lienPaiement) ?>">Copier le lien</button>
+                <br><small class="aide">À renvoyer à la famille si elle n'a pas payé (session HelloAsso expirée, mail perdu) : chaque ouverture crée un nouveau paiement.</small>
+            </td></tr>
+            <?php endif; ?>
             <?php if (!empty($paiements)): ?>
             <tr><th>Paiement en ligne</th><td>
                 <?php $aPaye = in_array('paye', array_column($paiements, 'statut'), true); $dernier = array_key_last($paiements);

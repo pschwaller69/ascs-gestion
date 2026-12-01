@@ -177,8 +177,10 @@ final class PresenceController
         }
         $s = $c['s'];
         $saison = $c['saison'];
-        $date = Input::date($_GET, 'date') ?? date('Y-m-d');
-        if ($date < (string) $saison['date_debut'] || ($saison['date_fin'] && $date > (string) $saison['date_fin'])) {
+        $demandee = Input::date($_GET, 'date');
+        $date = $demandee ?? date('Y-m-d');
+        $refus = self::refusDate($saison, $date);
+        if ($refus !== null) {
             $date = date('Y-m-d');
         }
         $sid = (int) $s['id'];
@@ -191,7 +193,8 @@ final class PresenceController
             'libres' => $pa->duCours($sid, $said), 'noteeLibres' => $pa->seance($sid, $said, $date), 'ajoutFait' => self::prendre('ajout_fait'),
             'changeFait' => self::prendre('changement_fait'), 'peutChanger' => !isset($c['controleur']) && (new Changements($this->app->pdo))->cibles($sid, $said),
             'notee' => $this->pr->seance($sid, $said, $date), 'seances' => array_slice($this->pr->seances($sid, $said), 0, 12),
-            'enregistre' => isset($_GET['ok']),
+            'enregistre' => isset($_GET['ok']), 'refusDate' => self::prendre('refus_date') ?? $refus,
+            'dateMax' => self::dateMax(),
         ], 'Présences ' . $s['titre']);
     }
 
@@ -202,9 +205,12 @@ final class PresenceController
             exit;
         }
         $saison = $c['saison'];
-        $date = Input::date($_POST, 'date') ?? date('Y-m-d');
-        if ($date < (string) $saison['date_debut'] || ($saison['date_fin'] && $date > (string) $saison['date_fin']) || $date > date('Y-m-d', strtotime('+1 day'))) {
-            $date = date('Y-m-d');
+        $date = Input::date($_POST, 'date');
+        $refus = $date === null ? 'Date de séance illisible : rien n\'a été enregistré.' : self::refusDate($saison, $date);
+        if ($refus !== null) {
+            // Jamais d'enregistrement à une autre date que celle affichée : la séance du jour serait écrasée.
+            $_SESSION['refus_date'] = $refus . ' Rien n\'a été enregistré.';
+            $this->app->redirect($c['base'], $c['q']);
         }
         $this->pr->enregistrer((int) $c['s']['id'], (int) $saison['id'], $date, (array) ($_POST['present'] ?? []), 'animateur');
         (new Participants($this->app->pdo))->enregistrer((int) $c['s']['id'], (int) $saison['id'], $date, (array) ($_POST['present_libre'] ?? []));
@@ -290,12 +296,31 @@ final class PresenceController
 
     private function dateSeance(array $c, array $src): string
     {
-        $saison = $c['saison'];
         $date = Input::date($src, 'date') ?? date('Y-m-d');
-        if ($date < (string) $saison['date_debut'] || ($saison['date_fin'] && $date > (string) $saison['date_fin']) || $date > date('Y-m-d', strtotime('+1 day'))) {
-            $date = date('Y-m-d');
+        $refus = self::refusDate($c['saison'], $date);
+        if ($refus !== null) {
+            $_SESSION['refus_date'] = $refus . ' Rien n\'a été enregistré.';
+            $this->app->redirect($c['base'], $c['q']);
         }
         return $date;
+    }
+
+    /** Dernière date de séance acceptée : demain (fuseau horaire, cours du soir). */
+    private static function dateMax(): string
+    {
+        return date('Y-m-d', strtotime('+1 day'));
+    }
+
+    /** Raison du refus d'une date de séance, ou null si elle est acceptable. */
+    private static function refusDate(array $saison, string $date): ?string
+    {
+        if ($date > self::dateMax()) {
+            return 'La séance du ' . dfr($date) . ' n\'a pas encore eu lieu : les présences se notent le jour du cours.';
+        }
+        if ($date < (string) $saison['date_debut'] || ($saison['date_fin'] && $date > (string) $saison['date_fin'])) {
+            return 'Le ' . dfr($date) . ' est en dehors de la saison ' . ($saison['titre'] ?? '') . '.';
+        }
+        return null;
     }
 
     private static function prendre(string $k): ?string

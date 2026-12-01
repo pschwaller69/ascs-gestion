@@ -49,7 +49,7 @@
         <?php endif; ?>
     </ul>
 <?php if (!empty($enLigne['garanties'])): ?>
-    <p class="flash flash-info garantie-aide"><?php foreach ($enLigne['garanties'] as $g): ?>Garantie de votre <?= e(mb_strtolower($g['libelle'])) ?> : <?= e(money($g['montant'])) ?> seront programmés sur la même carte le <?= e(dfr($g['date'])) ?>, en plus. Ce prélèvement est annulé dès que l'aide est confirmée par la mairie ; il n'est fait que si elle est refusée.<br><?php endforeach; ?></p>
+    <p class="flash flash-info garantie-aide"><?php foreach ($enLigne['garanties'] as $g): ?>Garantie de votre <?= e(mb_strtolower($g['libelle'])) ?> : <?= e(money($g['montant'])) ?> seront programmés sur la même carte le <?= e(dfr($g['date'])) ?>, en plus. Ce prélèvement est annulé dès que l'aide est confirmée par <?= e(Ascs\Domain\Bulletin::organismeAide((string) $g['aide'])) ?> ; il n'est fait que si elle est refusée.<br><?php endforeach; ?></p>
 <?php endif; ?>
     <p class="aide">Vous pouvez aussi payer plus tard avec le lien reçu par mail.</p>
 <?php endif; ?>

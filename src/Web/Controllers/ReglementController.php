@@ -102,6 +102,10 @@ final class ReglementController
             return $this->introuvable();
         }
         [$d, $err] = $this->reg->nettoyer($_POST, (int) $i['id']);
+        if (!$err && ($refus = $this->reg->refusRemise($r, $d)) !== null) {
+            $this->app->flash('erreur', $refus);
+            return $this->app->render('reglements/form', $this->vars($i, $r, $this->brut($_POST), []), 'Règlement', 'accueil', 422);
+        }
         if ($err) {
             return $this->app->render('reglements/form', $this->vars($i, $r, $this->brut($_POST), $err), 'Règlement', 'accueil', 422);
         }
@@ -113,6 +117,10 @@ final class ReglementController
     public function supprimer(array $p): void
     {
         $r = $this->reg->trouver((int) $p['id']);
+        if ($r && ($refus = $this->reg->refusRemise($r, null)) !== null) {
+            $this->app->flash('erreur', $refus);
+            $this->app->redirect('/reglements/' . $r['id']);
+        }
         if ($r) {
             $this->reg->supprimer((int) $r['id']);
             $this->app->flash('ok', 'Règlement supprimé.');
@@ -143,7 +151,7 @@ final class ReglementController
     /** @return array<string,mixed> */
     private function vars(array $i, ?array $r, array $d, array $err): array
     {
-        return ['i' => $i, 'r' => $r, 'd' => $d, 'err' => $err, 'modes' => $this->reg->modes(), 'autres' => $this->reg->deInscription((int) $i['id']), 'modeCheque' => Reglements::MODE_CHEQUE,
+        return ['i' => $i, 'r' => $r, 'd' => $d, 'err' => $err, 'remise' => $r ? $this->reg->remise((int) $r['id']) : null, 'modes' => $this->reg->modes(), 'autres' => $this->reg->deInscription((int) $i['id']), 'modeCheque' => Reglements::MODE_CHEQUE,
             'aides' => \Ascs\Domain\Aides::pour($this->app->pdo, (int) $i['id']), 'parMode' => \Ascs\Domain\Aides::parMode($this->app->pdo, (int) $i['id'])];
     }
 }

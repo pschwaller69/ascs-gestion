@@ -242,7 +242,11 @@ final class Banque
             }
             $date = self::date($f[0] ?? '');
             if ($date === null) {
-                continue; // lignes d'en-tête de la banque (numéro de compte, solde…)
+                // Une valeur qui a la forme d'une date mais n'en est pas une (32/13/2026) : opération perdue, à signaler.
+                if (preg_match('#^\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}$#', (string) ($f[0] ?? ''))) {
+                    $err[] = 'Ligne ' . ($n + 1) . ' ignorée (date invalide : ' . mb_substr((string) $f[0], 0, 20) . ').';
+                }
+                continue; // sinon : lignes d'en-tête de la banque (numéro de compte, solde…)
             }
             if ($col === null) {
                 // Format WinDev / banque : date ; date valeur ; débit ; crédit ; libellé ; solde

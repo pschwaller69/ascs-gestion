@@ -1,4 +1,4 @@
-<?php /** @var array $s @var array $saison @var string $date @var string $base @var array $q @var array $onglets @var array $inscrits @var array $creneaux @var array $notee @var array $seances @var bool $enregistre @var ?string $changeFait @var bool $peutChanger @var array $libres @var array $noteeLibres @var ?string $ajoutFait @var array $cartes */
+<?php /** @var array $s @var array $saison @var string $date @var string $base @var array $q @var array $onglets @var array $inscrits @var array $creneaux @var array $notee @var array $seances @var bool $enregistre @var ?string $changeFait @var bool $peutChanger @var array $libres @var array $noteeLibres @var ?string $ajoutFait @var array $cartes @var ?string $refusDate */
 $deja = $notee !== [];
 $numeros = [];
 foreach ($inscrits as $i) {
@@ -23,6 +23,7 @@ $texteSms = 'Bonjour, information pour le cours ' . $s['titre'] . ' : ';
 <?php if ($ajoutFait): ?><p class="flash flash-ok" role="status"><?= e($ajoutFait) ?></p><?php endif; ?>
 <?php if ($changeFait): ?><p class="flash flash-ok" role="status"><?= e($changeFait) ?></p><?php endif; ?>
 <?php if ($enregistre): ?><p class="flash flash-ok" role="status">Présences du <?= e(dfr($date)) ?> enregistrées.</p><?php endif; ?>
+<?php if (!empty($refusDate)): ?><p class="flash flash-erreur" role="alert"><?= e($refusDate) ?> Séance affichée : <?= e(dfr($date)) ?>.</p><?php endif; ?>
 
 <?php if ($numeros): ?>
 <p class="sms-cours">
