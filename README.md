@@ -115,6 +115,9 @@ Règles :
 recalcule les totaux directement depuis les XML, vérifie l'absence d'orphelins et de doublons, et prouve que
 rejouer l'import ne change rien.
 
+`php tests/ged.php` contrôle les justificatifs contre un faux Microsoft Graph (`tests/faux_graph.php`) : lecture des noms, index,
+montants des PDF, propositions, liens et leur rattachement après un import WinDev.
+
 ## Contacts Outlook (Microsoft 365)
 
 Les adhérents de la saison (ou de la saison et de la précédente) sont recopiés dans un dossier de contacts « ASCS » de la boîte Microsoft 365 de l'association, et tenus à jour : création, modification, retrait quand la personne n'est plus inscrite. Seuls les contacts créés par l'application sont touchés. Page : Mail > Contacts Outlook.
@@ -130,6 +133,24 @@ Déclaration de l'application, une fois (centre d'administration Microsoft Entra
 7. Tâche cron chaque jour à 19 h (`0 19 * * *`) : `/usr/local/bin/php /home4/mvpm7496/gestion.ascs.fr/bin/contacts.php` (n'affiche rien quand tout va bien).
 
 Sur le téléphone : application Outlook > Réglages > le compte > « Synchroniser les contacts ».
+
+## Justificatifs SharePoint (depuis 0.26.0)
+
+Les justificatifs (factures, notes de frais, remises de chèques, relevés) restent dans la bibliothèque SharePoint de l'association. L'application lit seulement leurs noms, dossiers et montants pour les retrouver et les relier aux opérations bancaires (Financier > Justificatifs). Elle n'écrit rien dans SharePoint.
+
+Mise en place, une fois (avec l'application Entra déjà déclarée pour les contacts Outlook ; sinon la déclarer comme dans « Contacts Outlook », points 1 à 3) :
+
+1. entra.microsoft.com > Applications > Inscriptions d'applications > l'application de l'ASCS > Autorisations d'API > Ajouter une autorisation > Microsoft Graph > **Autorisations d'application** > `Sites.Selected` > Ajouter, puis « Accorder un consentement d'administrateur ». Ce droit seul ne donne accès à **aucun** site : il faut ensuite ouvrir le site voulu.
+2. Ouvrir le site à l'application, en lecture seule, avec l'Afficheur Graph (developer.microsoft.com/graph/graph-explorer), connecté avec un compte administrateur (accepter l'autorisation `Sites.FullControl.All` pour l'Afficheur Graph, onglet « Modifier les autorisations ») :
+   - `GET https://graph.microsoft.com/v1.0/sites/<tenant>.sharepoint.com:/sites/<site>?$select=id,webUrl` : noter `id` ;
+   - `POST https://graph.microsoft.com/v1.0/sites/<id>/permissions` avec le corps
+     `{"roles":["read"],"grantedToIdentities":[{"application":{"id":"<M365_CLIENT_ID>","displayName":"ASCS gestion"}}]}`.
+   - Vérification : `GET https://graph.microsoft.com/v1.0/sites/<id>/permissions` montre l'application avec le rôle `read`.
+3. Dans `.env` : `GED_SITE=https://<tenant>.sharepoint.com/sites/<site>` (adresse du site dans le navigateur, sans « /Shared Documents » ni « /Forms/… »). Facultatif : `GED_BIBLIOTHEQUE` (par défaut `Documents`), `GED_DOSSIERS` (par défaut `Compte,Chèques`, dossiers du premier niveau de la bibliothèque).
+4. Financier > Justificatifs > « Mettre à jour maintenant » : premier index (si un message d'erreur s'affiche, il dit quoi corriger : site, droit, bibliothèque).
+5. Tâche cron toutes les heures : `/usr/local/bin/php /home4/mvpm7496/gestion.ascs.fr/bin/ged.php` (n'affiche rien quand tout va bien). Chaque passage lit les changements de SharePoint puis les montants de 100 PDF au plus : la première lecture de tous les PDF prend une quinzaine d'heures, sans rien bloquer. `php bin/ged.php --tout` relit tout depuis le début (après un changement de `GED_DOSSIERS`).
+
+Montants : lus avec `pdftotext` si le serveur l'a, sinon par une lecture simple des PDF produits par un logiciel. Les PDF scannés (images) n'ont pas de texte : ils sont proposés d'après le tiers de leur nom et leur date.
 
 ## Chèques de caution (depuis 0.11.0)
 1. Saisir le chèque laissé en caution comme un règlement « Chèque », avec « caution » dans les remarques, à la date où il sera déposé en banque (1er ou 15).

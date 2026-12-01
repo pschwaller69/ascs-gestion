@@ -102,7 +102,8 @@ final class BanqueController
         }
         return $this->app->render('banque/index', [
             'comptes' => $comptes, 'numero' => $numero, 'filtre' => $filtre, 'q' => $q, 'periodes' => $periodes, 'periode' => $periode, 'note' => $note,
-            'lignes' => $numero !== '' ? $this->b->lignes($numero, $periode, $filtre, $q) : [],
+            'lignes' => $lignes = ($numero !== '' ? $this->b->lignes($numero, $periode, $filtre, $q) : []),
+            'justifs' => (new \Ascs\Ged\Rapprochement($this->app->pdo))->compter(array_map(static fn ($l) => (int) $l['id'], $lignes)),
         ], 'Compte bancaire', 'financier');
     }
 
@@ -120,7 +121,7 @@ final class BanqueController
             $this->app->redirect('/banque');
         }
         return $this->app->render('banque/ligne', ['l' => $l, 'proposition' => $l['details'] ? null : $this->b->proposition((string) $l['libelle'], (float) $l['valeur']),
-            'err' => null, 'saisie' => null] + $this->options(), 'Ligne bancaire', 'financier');
+            'err' => null, 'saisie' => null, 'justif' => GedController::bloc($this->app, $l)] + $this->options(), 'Ligne bancaire', 'financier');
     }
 
     public function ventiler(array $p): ?string
@@ -130,7 +131,8 @@ final class BanqueController
         $err = $this->b->ventiler($id, $lignes, !empty($_POST['virement_interne']), (string) ($_POST['observation'] ?? ''));
         if ($err) {
             $l = $this->b->ligne($id);
-            return $this->app->render('banque/ligne', ['l' => $l, 'proposition' => null, 'err' => $err, 'saisie' => $lignes] + $this->options(), 'Ligne bancaire', 'financier', 422);
+            return $this->app->render('banque/ligne', ['l' => $l, 'proposition' => null, 'err' => $err, 'saisie' => $lignes, 'justif' => GedController::bloc($this->app, $l)]
+                + $this->options(), 'Ligne bancaire', 'financier', 422);
         }
         $this->app->flash('ok', 'Ventilation enregistrée.' . ($this->app->transition() ? ' Mode essai : le prochain import WinDev remettra la ventilation de WinDev.' : ''));
         $l = $this->b->ligne($id);

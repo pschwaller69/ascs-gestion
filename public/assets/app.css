@@ -639,3 +639,11 @@ input, select, textarea { max-width: 100%; }
 .activite-reglage .ar-textes { grid-template-columns: 8rem 1fr 1fr; }
 @media (max-width: 40rem) { .activite-reglage .ar-textes { grid-template-columns: 1fr; } }
 .places-depassees { color: var(--red); font-weight: 600; }
+
+/* Justificatifs (0.26.0) */
+.pastille-justif { background: var(--teal-l); color: var(--teal-dd); border-color: #a9d6d3; padding-inline: .3rem; }
+.pastille-justif .ico { width: .9rem; height: .9rem; vertical-align: -2px; }
+.liste-justif { list-style: none; padding: 0; margin: .5rem 0 1rem; }
+.liste-justif li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.liste-justif li .ico { width: 1rem; height: 1rem; vertical-align: -3px; }
+.liste-justif form.en-ligne { display: inline-flex; margin-left: .5rem; }

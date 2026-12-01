@@ -1,0 +1,69 @@
+<?php
+declare(strict_types=1);
+
+// Faux Microsoft Graph pour tests/ged.php (serveur PHP intégré) : jeton, site, bibliothèque, delta en deux pages, téléchargement.
+// État dans un fichier JSON (FAUX_GRAPH_ETAT) : arborescence et numéro de passage du delta.
+
+$etat = json_decode((string) file_get_contents(getenv('FAUX_GRAPH_ETAT')), true);
+$chemin = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$base = 'http://' . $_SERVER['HTTP_HOST'];
+$json = static function (int $code, array $d): void {
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+};
+if (preg_match('#/oauth2/v2.0/token$#', $chemin)) {
+    $json(200, ['access_token' => 'jeton-test', 'expires_in' => 3600]);
+    return;
+}
+if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer jeton-test' && !str_starts_with($chemin, '/dl/')) {
+    $json(401, ['error' => ['message' => 'jeton absent']]);
+    return;
+}
+if (preg_match('#^/v1.0/sites/ascs.sharepoint.com:/sites/ASCS$#', $chemin)) {
+    $json(200, ['id' => 'ascs.sharepoint.com,site-1,web-1']);
+    return;
+}
+if (preg_match('#^/v1.0/sites/[^/]+/drives$#', $chemin)) {
+    $json(200, ['value' => [['id' => 'drive-pages', 'name' => 'Pages du site'], ['id' => 'drive-1', 'name' => 'Documents']]]);
+    return;
+}
+if ($chemin === '/v1.0/drives/drive-1/root/delta') {
+    $jeton = $_GET['token'] ?? '';
+    $pages = $etat['pages'];
+    if ($jeton === '') {
+        $n = 0;
+    } elseif (preg_match('/^p(\d+)$/', $jeton, $m)) {
+        $n = (int) $m[1];
+    } elseif ($jeton === 'fin') {
+        // Après la première lecture complète : changements suivants
+        $json(200, ['value' => $etat['changements'], '@odata.deltaLink' => $base . '/v1.0/drives/drive-1/root/delta?token=fin2']);
+        return;
+    } else {
+        $json(200, ['value' => [], '@odata.deltaLink' => $base . '/v1.0/drives/drive-1/root/delta?token=fin2']);
+        return;
+    }
+    $r = ['value' => $pages[$n]];
+    if ($n + 1 < count($pages)) {
+        $r['@odata.nextLink'] = $base . '/v1.0/drives/drive-1/root/delta?token=p' . ($n + 1);
+    } else {
+        $r['@odata.deltaLink'] = $base . '/v1.0/drives/drive-1/root/delta?token=fin';
+    }
+    $json(200, $r);
+    return;
+}
+if (preg_match('#^/v1.0/drives/drive-1/items/([^/]+)/content$#', $chemin, $m)) {
+    header('Location: ' . $base . '/dl/' . $m[1], true, 302);
+    return;
+}
+if (preg_match('#^/dl/(.+)$#', $chemin, $m)) {
+    $f = $etat['contenus'][rawurldecode($m[1])] ?? null;
+    if ($f === null) {
+        http_response_code(404);
+        return;
+    }
+    header('Content-Type: application/pdf');
+    readfile($f);
+    return;
+}
+$json(404, ['error' => ['message' => 'inconnu : ' . $chemin]]);

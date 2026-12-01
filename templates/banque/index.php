@@ -1,4 +1,4 @@
-<?php /** @var array $comptes @var string $numero @var string $filtre @var string $q @var array $periodes @var ?array $periode @var ?string $note @var array $lignes */
+<?php /** @var array $comptes @var string $numero @var string $filtre @var string $q @var array $periodes @var ?array $periode @var ?string $note @var array $lignes @var array $justifs */
 use Ascs\Domain\Banque;
 $courant = null;
 foreach ($comptes as $c) { if ($c['numero'] === $numero) { $courant = $c; } }
@@ -10,6 +10,7 @@ foreach ($lignes as $l) { (float) $l['valeur'] > 0 ? $totC += (float) $l['valeur
     <div class="actions-titre">
         <a class="btn btn-principal" href="<?= e(url('/banque/import')) ?>"><?= icon('upload') ?> Importer un relevé</a>
         <a class="btn" href="<?= e(url('/banque/export')) ?>"><?= icon('download') ?> Export pour le comptable</a>
+        <a class="btn" href="<?= e(url('/justificatifs/sans', ['compte' => $numero, 'p' => $periode['cle'] ?? null])) ?>"><?= icon('file') ?> Sans justificatif</a>
     </div>
 </div>
 <?php if ($app->transition()): ?><p class="contexte">Mode essai : vous pouvez importer des relevés et modifier la ventilation pour tester. WinDev reste la référence : le prochain import WinDev remet ses comptes et sa ventilation, et efface ce qui a été ajouté ici.</p><?php endif; ?>
@@ -51,7 +52,7 @@ foreach ($lignes as $l) { (float) $l['valeur'] > 0 ? $totC += (float) $l['valeur
     <?php foreach ($lignes as $l): $av = Banque::aVentiler($l); ?>
         <tr>
             <td><?= e(dfr($l['date_operation'])) ?></td>
-            <td><a href="<?= e(url('/banque/ligne/' . $l['id'])) ?>"><?= e(mb_strimwidth((string) $l['libelle'], 0, 70, '…')) ?></a><?= $l['observation'] ? '<br><small class="aide">' . e($l['observation']) . '</small>' : '' ?></td>
+            <td><a href="<?= e(url('/banque/ligne/' . $l['id'])) ?>"><?= e(mb_strimwidth((string) $l['libelle'], 0, 70, '…')) ?></a><?php if (!empty($justifs[(int) $l['id']])): ?> <span class="pastille pastille-justif" title="<?= (int) $justifs[(int) $l['id']] ?> justificatif(s) relié(s)"><?= icon('file') ?><?= $justifs[(int) $l['id']] > 1 ? (int) $justifs[(int) $l['id']] : '' ?><span class="visuellement-cache"> justificatif</span></span><?php endif; ?><?= $l['observation'] ? '<br><small class="aide">' . e($l['observation']) . '</small>' : '' ?></td>
             <td class="num<?= (float) $l['valeur'] < 0 ? '' : ' texte-ok' ?>"><?= e(money($l['valeur'])) ?></td>
             <td class="num"><small><?= $l['solde'] !== null ? e(money($l['solde'])) : '' ?></small></td>
             <td><?php if ((int) $l['virement_interne']): ?><span class="aide">virement interne</span><?php elseif ($av): ?><span class="pastille pastille-reste"><?= (int) $l['nb_details'] ? 'écart ' . e(money((float) $l['valeur'] - (float) $l['ventile'])) : 'à ventiler' ?></span><?php else: ?><span class="pastille pastille-ok"><?= (int) $l['nb_details'] ?> ligne<?= $l['nb_details'] > 1 ? 's' : '' ?></span><?php endif; ?></td>

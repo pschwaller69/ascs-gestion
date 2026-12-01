@@ -1,4 +1,4 @@
-<?php /** @var array $l @var ?array $proposition @var ?string $err @var ?array $saisie @var array $sections @var array $types */
+<?php /** @var array $l @var ?array $proposition @var ?string $err @var ?array $saisie @var array $sections @var array $types @var array $justif */
 $neg = (float) $l['valeur'] < 0;
 $lignes = $saisie ?? array_map(static fn ($d) => ['section_principale_id' => $d['section_principale_id'], 'type_compte_id' => $d['type_compte_id'],
     'montant' => number_format(abs((float) $d['valeur']), 2, ',', ''), 'observation' => $d['observation']], $l['details']);
@@ -42,3 +42,4 @@ $lecture = false;
     <?php if (!$lecture): ?><div class="actions"><button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer la ventilation</button></div><?php endif; ?>
 </form>
 <?php if ($l['ligne_import']): ?><p class="aide">Ligne du relevé : <code><?= e($l['ligne_import']) ?></code></p><?php endif; ?>
+<?php require __DIR__ . '/_justificatifs.php'; ?>

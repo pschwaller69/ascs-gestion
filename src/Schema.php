@@ -410,6 +410,36 @@ final class Schema
                     'explication' => 'str:255?', 'cree_le' => 'datetime'],
                 'pk' => ['id'],
             ],
+            // Justificatifs (mini-GED) : copie de l'arborescence de la bibliothèque SharePoint (fichiers et dossiers, identifiants Graph).
+            // Les fichiers restent dans SharePoint ; seuls leurs noms, chemins, dates et montants lus sont gardés ici.
+            'ged_element' => [
+                'cols' => [
+                    'item_id' => 'str:64', 'parent_id' => 'str:64?', 'nom' => 'str:255', 'dossier' => 'bool', 'racine' => 'bool',
+                    'taille' => 'int?', 'modifie_le' => 'datetime?', 'web_url' => 'text?', 'chemin' => 'text?',
+                    // suivi = dans un des dossiers indexés (GED_DOSSIERS) ; champs suivants tirés du nom du fichier
+                    'suivi' => 'bool', 'date_doc' => 'date?', 'date_approchee' => 'bool', 'tiers' => 'str:120?', 'objet' => 'str:255?', 'genre' => 'str:20?',
+                    'compte' => 'str:20?', 'montant_nom' => 'dec:10,2?', 'texte_lu' => 'bool', 'vu_le' => 'datetime',
+                ],
+                'pk' => ['item_id'],
+                'index' => [['parent_id'], ['date_doc']],
+            ],
+            // Montants trouvés dans le texte des PDF (factures, notes de frais) : servent au rapprochement avec la banque
+            'ged_montant' => [
+                'cols' => ['item_id' => 'str:64', 'montant' => 'dec:10,2'],
+                'pk' => ['item_id', 'montant'],
+                'index' => [['montant']],
+            ],
+            // Justificatif relié à une opération bancaire. Pas de clé étrangère vers compte : l'import WinDev peut retirer
+            // et remettre les lignes ; cle (compte|date|montant|libellé) permet de retrouver l'opération si son id change.
+            'ged_lien' => [
+                'cols' => [
+                    'id' => 'auto', 'compte_id' => 'int', 'cle' => 'str:255', 'item_id' => 'str:64',
+                    'cree_le' => 'datetime', 'cree_par' => 'str:150?',
+                ],
+                'pk' => ['id'],
+                'unique' => [['compte_id', 'item_id']],
+                'index' => [['item_id'], ['cle']],
+            ],
             // Règle d'affectation automatique des opérations de banque (comme le traitement automatique de WinDev)
             'regle_banque' => [
                 'cols' => ['id' => 'auto', 'ordre' => 'int', 'motif' => 'str:150', 'mode' => 'str:10', 'montant' => 'dec:10,2?', 'libelle' => 'str:255',

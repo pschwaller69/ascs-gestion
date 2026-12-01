@@ -3,6 +3,16 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.26.0
+
+- Justificatifs (mini-GED) : les documents de SharePoint (dossiers « Compte » et « Chèques » de la bibliothèque de l'association) sont indexés par Microsoft Graph, en lecture seule ; ils restent dans SharePoint. L'application garde le nom, le dossier, la date, le tiers et le type lus dans le nom du fichier (« JJ.MM.AA - TIERS - … », remises de chèques, extraits et factures de commissions de la banque, photos de chèques), et les montants lus dans le texte des PDF (pas dans les scans).
+- Financier > Justificatifs > Rechercher : par mots du nom ou du dossier, par montant, par dates ; ouverture du document dans SharePoint et opérations déjà reliées.
+- Page d'une opération bancaire : bloc « Justificatifs » avec les documents reliés, les documents proposés (montant trouvé dans le PDF, tiers du nom dans le libellé, remise de chèques, facture de commissions, date, liens déjà faits pour le même libellé) et une recherche ; « Relier » / « Retirer ».
+- Financier > Justificatifs > Sans justificatif : opérations d'un compte et d'une période sans justificatif (hors virements internes), avec la meilleure proposition et « Relier » ; « Relier les propositions sûres » d'un coup (montant trouvé et une autre raison, sans concurrent proche). Pastille sur les opérations justifiées dans Compte bancaire.
+- Les liens survivent aux imports WinDev (rattachés à l'opération de même compte, date, montant et libellé si son numéro change).
+- Photos de chèques : les numéros de compte écrits par le scanner dans le nom sont masqués avant d'entrer dans la base.
+- Tâche cron `bin/ged.php` (toutes les heures) ; réglages `GED_SITE`, `GED_BIBLIOTHEQUE`, `GED_DOSSIERS` ; même application Entra que les contacts Outlook, avec le droit Sites.Selected (voir README).
+
 ## 0.25.1
 
 - Cours d'essai bloqués quand l'activité est complète (nombre de places atteint) : grisée dans le formulaire avec « Complet : pas de cours d'essai pour le moment », et refusée à l'envoi. Le bureau garde la main sur les demandes déjà reçues.

@@ -1,0 +1,145 @@
+<?php
+declare(strict_types=1);
+
+namespace Ascs\Web\Controllers;
+
+use Ascs\Domain\Banque;
+use Ascs\Ged\Index;
+use Ascs\Ged\Rapprochement;
+use Ascs\Web\App;
+
+/** Justificatifs (mini-GED) : recherche dans les documents SharePoint indexés et lettrage avec les opérations bancaires. */
+final class GedController
+{
+    private Rapprochement $r;
+
+    public function __construct(private readonly App $app)
+    {
+        $this->r = new Rapprochement($app->pdo);
+    }
+
+    private static function montant(string $s): ?float
+    {
+        $s = trim(str_replace(['€', ' ', "\u{00A0}"], '', $s));
+        if ($s === '') {
+            return null;
+        }
+        $s = str_contains($s, ',') ? str_replace(['.', ','], ['', '.'], $s) : $s;
+        return is_numeric($s) ? abs(round((float) $s, 2)) : null;
+    }
+
+    private static function date(string $s): ?string
+    {
+        $s = trim($s);
+        if (preg_match('#^(\d{4})-(\d{2})-(\d{2})$#', $s, $m) || preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $s, $m)) {
+            [$a, $mo, $j] = strlen($m[1]) === 4 ? [(int) $m[1], (int) $m[2], (int) $m[3]] : [(int) $m[3], (int) $m[2], (int) $m[1]];
+            return checkdate($mo, $j, $a) ? sprintf('%04d-%02d-%02d', $a, $mo, $j) : null;
+        }
+        return null;
+    }
+
+    public function index(array $p): string
+    {
+        $i = new Index($this->app->pdo);
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $mt = (string) ($_GET['montant'] ?? '');
+        $du = (string) ($_GET['du'] ?? '');
+        $au = (string) ($_GET['au'] ?? '');
+        $cherche = $q !== '' || trim($mt) !== '' || $du !== '' || $au !== '';
+        $resultats = $cherche ? $this->r->rechercher($q, self::montant($mt), self::date($du), self::date($au)) : [];
+        $operations = [];
+        foreach ($resultats as $d) {
+            if ((int) $d['nb_liens']) {
+                $operations[(string) $d['item_id']] = $this->r->operationsDe((string) $d['item_id']);
+            }
+        }
+        return $this->app->render('ged/index', [
+            'configure' => Index::configure(), 'etat' => $i->etat(), 'derniere' => $i->derniere(), 'dossiers' => \Ascs\Config::load()['ged_dossiers'],
+            'q' => $q, 'montant' => $mt, 'du' => $du, 'au' => $au, 'cherche' => $cherche, 'resultats' => $resultats, 'operations' => $operations,
+        ], 'Justificatifs', 'financier');
+    }
+
+    public function synchroniser(array $p): void
+    {
+        if (!Index::configure()) {
+            $this->app->flash('erreur', 'Justificatifs non configurés : voir le README, partie « Justificatifs ».');
+            $this->app->redirect('/justificatifs');
+        }
+        @set_time_limit(180);
+        $r = (new Index($this->app->pdo))->executer(60);
+        $this->app->flash($r['ok'] ? 'ok' : 'erreur', 'Justificatifs : ' . $r['resume'] . '.');
+        $this->app->redirect('/justificatifs');
+    }
+
+    /** Opérations sans justificatif d'un compte sur une période, avec la meilleure proposition. */
+    public function sans(array $p): string
+    {
+        $b = new Banque($this->app->pdo);
+        $comptes = $b->comptes();
+        $numero = (string) ($_GET['compte'] ?? ($comptes[0]['numero'] ?? ''));
+        $periodes = $b->periodes();
+        $cle = (string) ($_GET['p'] ?? ('s' . $this->app->saisonId()));
+        $periode = $b->periode($cle) ?? ($periodes[0] ?? null);
+        $sens = in_array($_GET['sens'] ?? '', ['debit', 'credit'], true) ? (string) $_GET['sens'] : '';
+        $liste = $numero !== '' ? $this->r->sansJustificatif($numero, $periode) : [];
+        $total = $numero !== '' && $periode ? count(array_filter($b->lignes($numero, $periode), static fn ($l) => !(int) $l['virement_interne'])) : 0;
+        if ($sens !== '') {
+            $liste = array_values(array_filter($liste, static fn ($x) => $sens === 'debit' ? (float) $x['ligne']['valeur'] < 0 : (float) $x['ligne']['valeur'] > 0));
+        }
+        return $this->app->render('ged/sans', [
+            'comptes' => $comptes, 'numero' => $numero, 'periodes' => $periodes, 'periode' => $periode, 'sens' => $sens,
+            'liste' => $liste, 'total' => $total, 'configure' => Index::configure(),
+        ], 'Opérations sans justificatif', 'financier');
+    }
+
+    public function relierSurs(array $p): void
+    {
+        $b = new Banque($this->app->pdo);
+        $numero = (string) ($_POST['compte'] ?? '');
+        $periode = $b->periode((string) ($_POST['p'] ?? ''));
+        $n = $numero !== '' && $periode ? $this->r->relierSurs($numero, $periode, (string) ($this->app->user['email'] ?? '')) : 0;
+        $this->app->flash('ok', $n ? $n . ' justificatif(s) relié(s).' : 'Aucune proposition sûre à relier.');
+        $this->app->redirect('/justificatifs/sans', ['compte' => $numero, 'p' => $_POST['p'] ?? null, 'sens' => $_POST['sens'] ?? null]);
+    }
+
+    public function relier(array $p): void
+    {
+        $id = (int) $p['id'];
+        $ok = $this->r->relier($id, (string) ($_POST['item'] ?? ''), (string) ($this->app->user['email'] ?? ''));
+        $this->app->flash($ok ? 'ok' : 'erreur', $ok ? 'Justificatif relié.' : 'Opération ou document introuvable.');
+        $this->retour($id);
+    }
+
+    public function retirer(array $p): void
+    {
+        $id = (int) $p['id'];
+        $this->r->retirer($id, (string) ($_POST['item'] ?? ''));
+        $this->app->flash('ok', 'Lien retiré (le document reste dans SharePoint).');
+        $this->retour($id);
+    }
+
+    private function retour(int $id): never
+    {
+        if (($_POST['retour'] ?? '') === 'sans') {
+            $this->app->redirect('/justificatifs/sans', ['compte' => $_POST['compte'] ?? null, 'p' => $_POST['p'] ?? null, 'sens' => $_POST['sens'] ?? null]);
+        }
+        $this->app->redirect('/banque/ligne/' . $id . '#justificatifs');
+    }
+
+    /** Bloc « Justificatifs » de la page d'une opération : liens, propositions, recherche. @return array<string,mixed> */
+    public static function bloc(App $app, array $l): array
+    {
+        $r = new Rapprochement($app->pdo);
+        $jq = trim((string) ($_GET['jq'] ?? ''));
+        $jm = (string) ($_GET['jm'] ?? '');
+        $liens = $r->liens((int) $l['id']);
+        $relies = array_flip(array_map(static fn ($x) => (string) $x['item_id'], $liens));
+        return [
+            'configure' => Index::configure(),
+            'liens' => $liens,
+            'propositions' => array_values(array_filter($r->propositions($l), static fn ($x) => !isset($relies[(string) $x['doc']['item_id']]))),
+            'jq' => $jq, 'jm' => $jm,
+            'trouves' => $jq !== '' || trim($jm) !== '' ? array_slice($r->rechercher($jq, self::montant($jm)), 0, 30) : null,
+        ];
+    }
+}

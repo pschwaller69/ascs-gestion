@@ -19,11 +19,11 @@ final class Graph
     {
     }
 
-    /** Client configuré par le .env, ou null si les lignes M365_ ne sont pas remplies. */
-    public static function depuisConfig(?array $c = null): ?self
+    /** Client configuré par le .env, ou null si les lignes M365_ ne sont pas remplies (M365_BOITE n'est exigée que pour les contacts). */
+    public static function depuisConfig(?array $c = null, bool $boite = true): ?self
     {
         $c ??= Config::load();
-        if ($c['m365_tenant'] === '' || $c['m365_client_id'] === '' || $c['m365_secret'] === '' || $c['m365_boite'] === '') {
+        if ($c['m365_tenant'] === '' || $c['m365_client_id'] === '' || $c['m365_secret'] === '' || ($boite && $c['m365_boite'] === '')) {
             return null;
         }
         return new self($c['m365_tenant'], $c['m365_client_id'], $c['m365_secret'], rtrim($c['m365_login_url'], '/'), rtrim($c['m365_graph_url'], '/'));
@@ -54,7 +54,9 @@ final class Graph
     public function appel(string $methode, string $chemin, ?array $corps = null): array
     {
         for ($essai = 0; ; $essai++) {
-            [$code, $rep, $entetes] = $this->http($methode, $this->graphUrl . $chemin,
+            // Liens de suite (@odata.nextLink, @odata.deltaLink) : adresse complète renvoyée par Graph
+            $url = preg_match('#^https?://#', $chemin) ? $chemin : $this->graphUrl . $chemin;
+            [$code, $rep, $entetes] = $this->http($methode, $url,
                 ['Authorization: Bearer ' . $this->jeton(), 'Content-Type: application/json', 'Accept: application/json'],
                 $corps === null ? null : (string) json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), true);
             if (in_array($code, [429, 503], true) && $essai < 3) {
@@ -66,8 +68,22 @@ final class Graph
         }
     }
 
+    /**
+     * Contenu d'un fichier (GET …/content) : Graph répond par une redirection vers une adresse de téléchargement
+     * déjà signée, appelée sans le jeton. Null si le fichier dépasse $max octets ou n'est pas lisible.
+     */
+    public function telecharger(string $chemin, int $max): ?string
+    {
+        [$code, , $entetes] = $this->http('GET', $this->graphUrl . $chemin, ['Authorization: Bearer ' . $this->jeton()], null, true);
+        if ($code < 300 || $code >= 400 || !preg_match('/^location:\s*(\S+)/mi', $entetes, $m)) {
+            return null;
+        }
+        [$code, $corps] = $this->http('GET', trim($m[1]), [], null, false, $max);
+        return $code === 200 ? $corps : null;
+    }
+
     /** @return array{0:int,1:string,2:string} */
-    private function http(string $methode, string $url, array $entetes, ?string $corps, bool $avecEntetes = false): array
+    private function http(string $methode, string $url, array $entetes, ?string $corps, bool $avecEntetes = false, int $max = 0): array
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('Extension curl de PHP absente.');
@@ -82,7 +98,15 @@ final class Graph
         if ($corps !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $corps);
         }
+        if ($max > 0) {
+            // Téléchargement : arrêt dès que la taille maximale est dépassée
+            curl_setopt($ch, CURLOPT_NOPROGRESS, false);
+            curl_setopt($ch, CURLOPT_XFERINFOFUNCTION, static fn ($c, $total, $recu) => ($total > $max || $recu > $max) ? 1 : 0);
+        }
         $res = curl_exec($ch);
+        if ($res === false && $max > 0 && curl_errno($ch) === CURLE_ABORTED_BY_CALLBACK) {
+            return [413, '', $recus];
+        }
         if ($res === false) {
             throw new RuntimeException('Microsoft 365 injoignable : ' . curl_error($ch));
         }

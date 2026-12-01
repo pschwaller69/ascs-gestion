@@ -103,6 +103,10 @@ final class Ribbon
                     ['Contrôle', 'bank', '/banque/controle', null],
                     ['Export comptable', 'download', '/banque/export', null],
                 ],
+                'Justificatifs' => [
+                    ['Rechercher', 'search', '/justificatifs', null],
+                    ['Sans justificatif', 'file', '/justificatifs/sans', null],
+                ],
                 'Résultat' => [
                     ['Par section principale', 'chart', '/resultats/sections-principales', null],
                     ['Par section', 'chart', '/resultats/sections', null],
