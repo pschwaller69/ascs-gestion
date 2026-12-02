@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.28.1
+
+- OCR : rythme adapté à l'offre gratuite F0 (20 appels par minute, envoi et lectures du résultat compris) : 4 s entre deux documents, résultat relu toutes les 4 s, une nouvelle tentative après un refus « trop de requêtes ». Environ 10 scans par passage de la tâche horaire.
+
 ## 0.28.0
 
 - Justificatifs : OCR des scans par Azure AI Document Intelligence (modèle facture). Les PDF sans texte et les photos des dossiers suivis (hors relevés et photos de chèques) sont lus : fournisseur, date, numéro et total de la facture, montants du texte. Ils servent au rapprochement (montant, fournisseur dans le libellé, date exacte à la place du mois du dossier) et à la recherche (fournisseur, numéro).

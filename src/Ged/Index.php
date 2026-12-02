@@ -130,6 +130,9 @@ final class Index
             if (time() - $debut > $secondes) {
                 break;
             }
+            if ($n > 0 && !getenv('ASCS_TEST')) {
+                sleep(4); // rester sous 20 appels par minute (offre F0)
+            }
             $id = (string) $f['item_id'];
             $type = Ocr::type((string) $f['nom']);
             $contenu = $type ? $this->graph->telecharger('/drives/' . rawurlencode($drive) . '/items/' . rawurlencode($id) . '/content', (int) $this->cfg['ocr_taille_max']) : null;

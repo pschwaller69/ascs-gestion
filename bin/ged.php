@@ -24,6 +24,7 @@ $i = new Index($pdo);
 if (in_array('--tout', $argv, true)) {
     $i->reinitialiser();
 }
+@set_time_limit(600);
 $r = $i->executer(100, 20);
 if (!$r['ok']) {
     fwrite(STDERR, date('d/m/Y H:i') . ' — justificatifs : ' . $r['resume'] . "\n");

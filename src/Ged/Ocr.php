@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * Lecture des justificatifs scannés par Azure AI Document Intelligence (modèle prebuilt-invoice par défaut) :
  * texte, fournisseur, date, numéro et total de la facture. Offre gratuite F0 : 500 pages par mois, 2 premières pages
- * de chaque document, 1 requête par seconde, 4 Mo par fichier.
+ * de chaque document, 20 appels par minute, 4 Mo par fichier.
  */
 final class Ocr
 {
@@ -32,16 +32,22 @@ final class Ocr
     {
         $url = $this->endpoint . '/documentintelligence/documentModels/' . rawurlencode($this->modele) . ':analyze?api-version=' . self::API . '&pages=1-2&locale=fr-FR';
         [$code, $rep, $entetes] = $this->http('POST', $url, ['Content-Type: ' . $type], $contenu);
+        if ($code === 429) {
+            // F0 : 20 appels par minute ; on attend la fenêtre suivante une fois
+            sleep(min(60, max(5, preg_match('/^retry-after:\s*(\d+)/mi', $entetes, $ra) ? (int) $ra[1] : 20)));
+            [$code, $rep, $entetes] = $this->http('POST', $url, ['Content-Type: ' . $type], $contenu);
+        }
         if ($code !== 202 || !preg_match('/^operation-location:\s*(\S+)/mi', $entetes, $m)) {
             throw new RuntimeException(self::erreur('Analyse refusée', $code, $rep));
         }
         $op = trim($m[1]);
-        for ($i = 0; $i < 40; $i++) {
-            usleep($i === 0 ? 1500000 : 1100000); // F0 : une requête par seconde
+        for ($i = 0; $i < 20; $i++) {
+            // F0 : 20 appels par minute en tout (envoi + lectures du résultat) ; un document prend en général 2 à 4 s
+            sleep($i === 0 ? 3 : 4);
             [$code, $rep] = $this->http('GET', $op, [], null);
             $r = json_decode($rep, true) ?: [];
             if ($code === 429) {
-                usleep(3000000);
+                sleep(10);
                 continue;
             }
             if ($code !== 200) {
