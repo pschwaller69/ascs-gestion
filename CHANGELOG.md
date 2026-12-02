@@ -3,6 +3,12 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.30.0
+
+- Ventilation rapide (comme les boutons de WinDev) : sur la page d'une opération bancaire, chaque règle d'affectation active est un bouton qui remplit la ventilation (sections, catégories, parts, observation) ; il reste à vérifier et enregistrer. Les boutons dont un mot distinctif (nom du prestataire…) se trouve dans le libellé passent en premier, les autres sont repliés. Utile quand la banque n'écrit pas toujours le libellé de la même façon (« VIR BESSON SOPHRO SEPT 26 » pour la règle « VIR BESSON FACTURE »).
+- Règles d'affectation : nouveau type « bouton seulement », jamais appliqué automatiquement ; son texte (facultatif) sert à le proposer en premier.
+- « Faire un bouton de cette ventilation » sur une opération déjà ventilée : ouvre une nouvelle règle « bouton seulement » préremplie (parts en %, libellé, nom du prestataire).
+
 ## 0.29.1
 
 Import des relevés : corrections après l'essai du 02/12/2026 sur les vrais fichiers de la Société Générale (Windows-1252, débits négatifs, numéro de compte seulement dans le nom du fichier).

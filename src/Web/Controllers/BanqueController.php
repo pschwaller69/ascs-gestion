@@ -31,6 +31,25 @@ final class BanqueController
         $r = new \Ascs\Domain\RegleBanque($this->app->pdo);
         $sid = $this->app->saisonId();
         $edit = isset($_GET['modifier']) ? $r->trouverParId((int) $_GET['modifier']) : null;
+        // « Faire un bouton de cette ventilation » depuis une ligne bancaire déjà ventilée
+        if ($saisie === null && !$edit && isset($_GET['depuis']) && ($l = $this->b->ligne((int) $_GET['depuis'])) && $l['details'] && abs((float) $l['valeur']) > 0.005) {
+            $parts = [];
+            foreach ($l['details'] as $d) {
+                $parts[] = ['sp' => $d['section_principale_id'], 'tc' => $d['type_compte_id'], 'part' => round((float) $d['valeur'] / (float) $l['valeur'] * 100, 2),
+                    'libelle' => count($l['details']) > 1 ? (string) $d['observation'] : ''];
+            }
+            $reste = 100 - array_sum(array_column($parts, 'part'));
+            $parts[count($parts) - 1]['part'] = round($parts[count($parts) - 1]['part'] + $reste, 2);
+            $mots = \Ascs\Domain\RegleBanque::motsDistinctifs((string) $l['libelle']);
+            $saisie = ['id' => '', 'mode' => 'bouton', 'motif' => implode(' ', array_slice($mots, 0, 2)), 'montant' => '',
+                'libelle' => trim((string) ($l['observation'] ?: ($l['details'][0]['observation'] ?? '') ?: $l['libelle'])), 'actif' => 1,
+                'l' => $parts];
+            foreach ($saisie['l'] as &$x) {
+                $x['part'] = rtrim(rtrim(number_format((float) $x['part'], 2, ',', ''), '0'), ',');
+            }
+            unset($x);
+            $saisie['libelle'] = trim((string) preg_replace('/\s*-?\s*Traitement Automatique fait le [\d\/]+\s*$/u', '', $saisie['libelle']));
+        }
         return $this->app->render('banque/regles', ['regles' => $r->liste(), 'comptes' => $r->compter($sid), 'nonVentilees' => $r->nonVentilees($sid),
             'edit' => $edit, 'err' => $err, 'saisie' => $saisie] + $this->options(), 'Règles d\'affectation', 'financier', $err ? 422 : 200);
     }
@@ -120,8 +139,26 @@ final class BanqueController
             $this->app->flash('erreur', 'Ligne introuvable.');
             $this->app->redirect('/banque');
         }
-        return $this->app->render('banque/ligne', ['l' => $l, 'proposition' => $l['details'] ? null : $this->b->proposition((string) $l['libelle'], (float) $l['valeur']),
-            'err' => null, 'saisie' => null, 'justif' => GedController::bloc($this->app, $l)] + $this->options(), 'Ligne bancaire', 'financier');
+        $regles = new \Ascs\Domain\RegleBanque($this->app->pdo);
+        $saisie = null;
+        $bouton = null;
+        // Bouton de ventilation rapide : la ventilation de la règle remplit le formulaire, à vérifier puis enregistrer.
+        if (isset($_GET['regle']) && ($r = $regles->trouverParId((int) $_GET['regle'])) && $r['lignes'] && !$l['virement_interne']) {
+            $v = \Ascs\Domain\RegleBanque::ventilation($r);
+            $saisie = [];
+            foreach (Banque::repartir($v, (float) $l['valeur']) as $k => $m) {
+                $pl = $v['lignes'][$k];
+                $saisie[] = ['section_principale_id' => $pl['section_principale_id'], 'type_compte_id' => $pl['type_compte_id'],
+                    'montant' => number_format(abs($m), 2, ',', ''), 'observation' => count($v['lignes']) > 1 ? $pl['libelle'] : $pl['observation']];
+            }
+            $bouton = (string) $r['libelle'];
+            if (trim((string) $l['observation']) === '') {
+                $l['observation'] = $bouton;
+            }
+        }
+        return $this->app->render('banque/ligne', ['l' => $l, 'proposition' => $l['details'] || $saisie ? null : $this->b->proposition((string) $l['libelle'], (float) $l['valeur']),
+            'err' => null, 'saisie' => $saisie, 'bouton' => $bouton, 'boutons' => $l['virement_interne'] ? [] : $regles->boutons((string) $l['libelle']),
+            'justif' => GedController::bloc($this->app, $l)] + $this->options(), 'Ligne bancaire', 'financier');
     }
 
     public function ventiler(array $p): ?string

@@ -109,6 +109,22 @@ $ip = $p[0]['impaye'];
 $check('numéro du chèque lu', ($ip['numero'] ?? '') === '9436923');
 $check('règlement retrouvé (zéros de tête), pas un autre numéro qui finit pareil', count($ip['reglements']) === 1 && $ip['reglements'][0]['nom'] === 'DUPONT', json_encode($ip, JSON_UNESCAPED_UNICODE));
 
+echo "Boutons de ventilation rapide\n";
+\Ascs\Parametres::set($pdo, 'regles_banque_init', date('Y-m-d')); // pas de règles WinDev d'office
+$pdo->exec("INSERT INTO type_compte (id, libelle) VALUES (90, 'Intervenant')");
+$tc = 90;
+$rb = new \Ascs\Domain\RegleBanque($pdo);
+$check('règle « commence par » enregistrée', $rb->enregistrer(null, 'VIR BESSON FACTURE', 'debut', null, 'Facture Sophrologie', [['sp' => 1, 'tc' => $tc, 'part' => '100']], true) === null);
+$check('règle « bouton seulement » sans texte acceptée', $rb->enregistrer(null, '', 'bouton', null, 'Frais kilométriques', [['sp' => 1, 'tc' => $tc, 'part' => '60'], ['sp' => 1, 'tc' => $tc, 'part' => '40']], true) === null);
+$check('règle « commence par » sans texte refusée', $rb->enregistrer(null, '', 'debut', null, 'X', [['sp' => 1, 'tc' => $tc, 'part' => '100']], true) !== null);
+$check('mots distinctifs', \Ascs\Domain\RegleBanque::motsDistinctifs("VIR ASSIST'CLIC FACTURE 0926") === ['ASSISTCLIC']);
+$check('libellé différent de la règle : pas de ventilation automatique', $rb->proposition('VIR BESSON SOPHRO SEPT 26', -96.0) === null);
+$bt = $rb->boutons('VIR BESSON SOPHRO SEPT 26');
+$check('deux boutons, Sophrologie proposé en premier', count($bt) === 2 && $bt[0]['libelle'] === 'Facture Sophrologie' && $bt[0]['suggeree'] && !$bt[1]['suggeree'], json_encode($bt, JSON_UNESCAPED_UNICODE));
+$check('« bouton seulement » jamais automatique', $rb->proposition('FRAIS KMS LOUISIR', -120.0) === null);
+$v = \Ascs\Domain\RegleBanque::ventilation($rb->trouverParId($bt[1]['id']));
+$check('bouton partagé 60 / 40 réparti au centime', Banque::repartir($v, -50.88) === [-30.53, -20.35], json_encode(Banque::repartir($v, -50.88)));
+
 @unlink("$tmp/t.sqlite");
 @rmdir($tmp);
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n";

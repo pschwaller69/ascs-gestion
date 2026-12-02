@@ -1,4 +1,6 @@
-<?php /** @var array $l @var ?array $proposition @var ?string $err @var ?array $saisie @var array $sections @var array $types @var array $justif */
+<?php /** @var array $l @var ?array $proposition @var ?string $err @var ?array $saisie @var array $sections @var array $types @var array $justif @var ?array $boutons @var ?string $bouton */
+$boutons ??= [];
+$bouton ??= null;
 $neg = (float) $l['valeur'] < 0;
 $lignes = $saisie ?? array_map(static fn ($d) => ['section_principale_id' => $d['section_principale_id'], 'type_compte_id' => $d['type_compte_id'],
     'montant' => number_format(abs((float) $d['valeur']), 2, ',', ''), 'observation' => $d['observation']], $l['details']);
@@ -19,6 +21,15 @@ $lecture = false;
 <p class="contexte"><strong><?= e(money($l['valeur'])) ?></strong> · <?= e($l['libelle']) ?></p>
 <?php if ($err): ?><p class="flash flash-erreur" role="alert"><?= e($err) ?></p><?php endif; ?>
 <?php if ($proposition && !$l['details']): ?><p class="flash flash-info"><?= isset($proposition['regle']) ? 'Ventilation proposée par la règle d\'affectation « ' . e($proposition['observation']) . ' »' : 'Ventilation proposée d\'après les opérations précédentes au même libellé' ?> : vérifiez puis enregistrez.</p><?php endif; ?>
+<?php if ($bouton): ?><p class="flash flash-info">Ventilation remplie par le bouton « <?= e($bouton) ?> » : vérifiez puis enregistrez.</p><?php endif; ?>
+<?php if ($boutons): $sugg = array_filter($boutons, static fn ($b) => $b['suggeree']); $autres = array_filter($boutons, static fn ($b) => !$b['suggeree']);
+    $lien = static fn ($b) => '<a class="btn btn-petit" href="' . e(url('/banque/ligne/' . $l['id'], array_filter(['regle' => $b['id'], 'filtre' => $_GET['filtre'] ?? null]))) . '">' . e($b['libelle']) . '</a>'; ?>
+<section class="boutons-ventilation" aria-label="Ventilation rapide">
+    <p><strong>Ventilation rapide</strong> <span class="aide">— un clic remplit la ventilation ci-dessous.</span>
+        <?= $sugg ? implode(' ', array_map($lien, $sugg)) : '' ?></p>
+    <?php if ($autres): ?><details><summary><?= $sugg ? 'Autres boutons' : 'Boutons' ?> (<?= count($autres) ?>)</summary><p><?= implode(' ', array_map($lien, $autres)) ?></p></details><?php endif; ?>
+</section>
+<?php endif; ?>
 <?php if ($app->transition()): ?><p class="flash flash-info">Mode essai : vous pouvez modifier la ventilation pour tester. WinDev reste la référence : le prochain import WinDev remettra sa ventilation à la place.</p><?php endif; ?>
 <form class="fiche" method="post" action="<?= e(url('/banque/ligne/' . $l['id'])) ?>" id="form-ventilation" data-total="<?= e(number_format(abs((float) $l['valeur']), 2, '.', '')) ?>">
     <?= csrf_field() ?>
@@ -41,5 +52,6 @@ $lecture = false;
     <?php if ($lecture): ?><p><?= $l['virement_interne'] ? 'Virement interne (ni recette ni dépense).' : '' ?></p><?php else: ?><?= coche('Virement interne (entre deux comptes de l\'association : ni recette ni dépense)', 'virement_interne', (bool) $l['virement_interne']) ?><?php endif; ?>
     <?php if (!$lecture): ?><div class="actions"><button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer la ventilation</button></div><?php endif; ?>
 </form>
+<?php if ($l['details'] && !$l['virement_interne']): ?><p><a class="btn btn-petit" href="<?= e(url('/banque/regles', ['depuis' => $l['id']])) ?>#formulaire"><?= icon('plus') ?> Faire un bouton de cette ventilation</a> <span class="aide">pour la retrouver en un clic sur les prochaines opérations.</span></p><?php endif; ?>
 <?php if ($l['ligne_import']): ?><p class="aide">Ligne du relevé : <code><?= e($l['ligne_import']) ?></code></p><?php endif; ?>
 <?php require __DIR__ . '/_justificatifs.php'; ?>

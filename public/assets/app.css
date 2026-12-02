@@ -121,6 +121,9 @@ legend { font-weight: 600; padding: 0 .5rem 0 0; color: var(--teal-dd); }
 .coches { display: flex; flex-wrap: wrap; gap: .35rem 0; margin-bottom: .75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .btn-petit { min-height: 0; padding: .15rem .6rem; font-size: .85rem; }
+.boutons-ventilation { margin: .5rem 0 1rem; }
+.boutons-ventilation .btn-petit { margin: .15rem .2rem .15rem 0; }
+.boutons-ventilation summary { cursor: pointer; font-size: .9rem; }
 .btn.inactif { opacity: .45; cursor: not-allowed; }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0; }
 .sous-onglets { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 2px solid var(--line); margin-bottom: 1rem; }

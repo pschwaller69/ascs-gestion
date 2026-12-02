@@ -5,7 +5,7 @@ $f = $saisie ?? ($edit ? ['id' => $edit['id'], 'motif' => $edit['motif'], 'mode'
 $lignesF = array_pad(array_values((array) $f['l']), 3, ['sp' => '', 'tc' => '', 'part' => '', 'libelle' => '']);
 ?>
 <div class="titre-page"><h1>Règles d'affectation</h1><a class="btn" href="<?= e(url('/banque/import')) ?>"><?= icon('upload') ?> Importer un relevé</a></div>
-<p class="contexte">Comme le traitement automatique de WinDev : à l'import d'un relevé, une opération dont le libellé correspond à une règle est ventilée toute seule (sections, catégories, parts). Les règles passent avant la ventilation apprise des opérations précédentes ; la première qui correspond s'applique. Les remises de chèques sont ventilées à part, d'après les remises faites dans l'application.</p>
+<p class="contexte">Comme le traitement automatique et les boutons de WinDev : à l'import d'un relevé, une opération dont le libellé correspond à une règle est ventilée toute seule (sections, catégories, parts). Les règles passent avant la ventilation apprise des opérations précédentes ; la première qui correspond s'applique. Les remises de chèques sont ventilées à part, d'après les remises faites dans l'application.</p>
 
 <?php if ($aAppliquer): ?>
 <section class="fiche">
@@ -48,9 +48,10 @@ $lignesF = array_pad(array_values((array) $f['l']), 3, ['sp' => '', 'tc' => '', 
     <?php if ($err): ?><p class="flash flash-erreur" role="alert"><?= e($err) ?></p><?php endif; ?>
     <div class="filtres">
         <div class="champ"><label for="rm">Le libellé de la banque</label><select id="rm" name="mode"><?php foreach (Ascs\Domain\RegleBanque::MODES as $k => $v): ?><option value="<?= e($k) ?>"<?= attr($f['mode'] === $k, 'selected') ?>><?= e($v) ?></option><?php endforeach; ?></select></div>
-        <div class="champ champ-large"><label for="rmo">Texte</label><input type="text" id="rmo" name="motif" value="<?= e((string) $f['motif']) ?>" maxlength="150" placeholder="VIR BESSON FACTURE" required></div>
+        <div class="champ champ-large"><label for="rmo">Texte</label><input type="text" id="rmo" name="motif" value="<?= e((string) $f['motif']) ?>" maxlength="150" placeholder="VIR BESSON FACTURE" aria-describedby="rmo-aide"></div>
         <div class="champ"><label for="rmt">Montant exact (facultatif)</label><input type="text" id="rmt" name="montant" value="<?= e((string) $f['montant']) ?>" inputmode="decimal" placeholder="21,24"></div>
     </div>
+    <p class="aide" id="rmo-aide">Chaque règle active est aussi un bouton de « Ventilation rapide » sur la page d'une opération ; les boutons dont un mot du texte (nom du prestataire…) est dans le libellé de l'opération sont proposés en premier. « Bouton seulement » : jamais appliquée automatiquement, le texte (facultatif) sert à la proposer en premier.</p>
     <div class="filtres">
         <div class="champ champ-large"><label for="rl">Libellé de la ventilation</label><input type="text" id="rl" name="libelle" value="<?= e((string) $f['libelle']) ?>" maxlength="255" placeholder="Facture Sophrologie" required></div>
         <label class="choix-case"><input type="checkbox" name="actif" value="1"<?= attr((bool) $f['actif'], 'checked') ?>> Active</label>

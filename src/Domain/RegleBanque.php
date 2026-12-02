@@ -14,7 +14,11 @@ use PDO;
  */
 final class RegleBanque
 {
-    public const MODES = ['debut' => 'commence par', 'contient' => 'contient'];
+    public const MODES = ['debut' => 'commence par', 'contient' => 'contient', 'bouton' => 'bouton seulement'];
+
+    /** Mots trop courants des libellés de la banque pour reconnaître une règle (« VIR », « FACT »…). */
+    private const MOTS_VIDES = ['VIR', 'VIREMENT', 'INST', 'PRLV', 'SEPA', 'FACT', 'FACTURE', 'FAC', 'NDF', 'PAIEMENT', 'CARTE', 'REM', 'CHQ', 'CHEQUE',
+        'FRAIS', 'ASCS', 'EUROPE', 'SARL', 'POUR', 'DES', 'LES', 'AVEC'];
 
     /** @var list<array<string,mixed>>|null */
     private ?array $cache = null;
@@ -49,7 +53,7 @@ final class RegleBanque
     {
         $lib = mb_strtoupper(trim(preg_replace('/\s+/', ' ', $libelle) ?? ''));
         $motif = mb_strtoupper(trim((string) $r['motif']));
-        if ($motif === '') {
+        if ($motif === '' || $r['mode'] === 'bouton') {
             return false;
         }
         $ok = $r['mode'] === 'contient' ? str_contains($lib, $motif) : str_starts_with($lib, $motif);
@@ -67,12 +71,59 @@ final class RegleBanque
             if (!self::correspond($r, $libelle, $valeur) || !$r['lignes']) {
                 continue;
             }
-            return ['regle' => (int) $r['id'], 'observation' => (string) $r['libelle'], 'lignes' => array_map(static fn ($l) => [
-                'section_principale_id' => (int) $l['sp'], 'type_compte_id' => (int) $l['tc'], 'part' => (float) $l['part'] / 100,
-                'observation' => (string) $r['libelle'], 'libelle' => (string) (($l['libelle'] ?? '') ?: $r['libelle']),
-            ], $r['lignes'])];
+            return self::ventilation($r);
         }
         return null;
+    }
+
+    /** Ventilation d'une règle, au format des propositions de Banque. */
+    public static function ventilation(array $r): array
+    {
+        return ['regle' => (int) $r['id'], 'observation' => (string) $r['libelle'], 'lignes' => array_map(static fn ($l) => [
+            'section_principale_id' => (int) $l['sp'], 'type_compte_id' => (int) $l['tc'], 'part' => (float) $l['part'] / 100,
+            'observation' => (string) $r['libelle'], 'libelle' => (string) (($l['libelle'] ?? '') ?: $r['libelle']),
+        ], $r['lignes'])];
+    }
+
+    /** Mots qui distinguent un texte (« VIR BESSON FACTURE » → BESSON) : sans chiffres, sans ponctuation, 4 lettres au moins. @return list<string> */
+    public static function motsDistinctifs(string $texte): array
+    {
+        $mots = [];
+        foreach (preg_split('/\s+/', mb_strtoupper($texte)) as $m) {
+            $m = preg_replace('/[^\p{L}]/u', '', $m) ?? '';
+            if (mb_strlen($m) >= 4 && !in_array($m, self::MOTS_VIDES, true)) {
+                $mots[] = $m;
+            }
+        }
+        return array_values(array_unique($mots));
+    }
+
+    /**
+     * Boutons de ventilation rapide pour une opération (comme les boutons de WinDev) : toutes les règles actives,
+     * celles dont un mot distinctif (nom du prestataire…) se trouve dans le libellé d'abord, puis dans l'ordre des règles.
+     * Utile quand la banque n'écrit pas toujours le libellé de la même façon (« VIR BESSON SOPHRO SEPT 26 »).
+     * @return list<array{id:int,libelle:string,suggeree:bool,detail:string}>
+     */
+    public function boutons(string $libelle): array
+    {
+        $dansLibelle = array_flip(self::motsDistinctifs($libelle));
+        $out = [];
+        $vus = [];
+        foreach ($this->liste(true) as $r) {
+            if (!$r['lignes']) {
+                continue;
+            }
+            $empreinte = mb_strtoupper(trim((string) $r['libelle'])) . '|' . json_encode(array_map(static fn ($l) => [(int) $l['sp'], (int) $l['tc'], (float) $l['part']], $r['lignes']));
+            $suggeree = (bool) array_filter(self::motsDistinctifs((string) $r['motif']), static fn ($m) => isset($dansLibelle[$m]));
+            if (isset($vus[$empreinte])) {
+                $out[$vus[$empreinte]]['suggeree'] = $out[$vus[$empreinte]]['suggeree'] || $suggeree;
+                continue;
+            }
+            $vus[$empreinte] = count($out);
+            $out[] = ['id' => (int) $r['id'], 'libelle' => (string) $r['libelle'], 'suggeree' => $suggeree];
+        }
+        usort($out, static fn ($a, $b) => (int) $b['suggeree'] <=> (int) $a['suggeree']); // stable : l'ordre des règles est gardé
+        return $out;
     }
 
     /**
@@ -83,11 +134,11 @@ final class RegleBanque
     {
         $motif = trim(preg_replace('/\s+/', ' ', $motif) ?? '');
         $libelle = mb_substr(trim($libelle), 0, 255);
-        if (mb_strlen($motif) < 3) {
-            return 'Indiquez au moins 3 caractères du libellé de la banque.';
-        }
         if (!isset(self::MODES[$mode])) {
-            return 'Choisissez « commence par » ou « contient ».';
+            return 'Choisissez « commence par », « contient » ou « bouton seulement ».';
+        }
+        if ($mode !== 'bouton' && mb_strlen($motif) < 3) {
+            return 'Indiquez au moins 3 caractères du libellé de la banque (ou choisissez « bouton seulement »).';
         }
         if ($libelle === '') {
             return 'Indiquez le libellé à mettre sur la ventilation (par exemple « Facture Sophrologie »).';
