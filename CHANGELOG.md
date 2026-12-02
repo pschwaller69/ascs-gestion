@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.27.1
+
+- Justificatifs : premier index refusé par MariaDB (taille cumulée d'un dossier de plus de 2 Go hors de la colonne) ; la taille n'est plus gardée que pour les fichiers. Une erreur de base pendant l'index est maintenant affichée dans « Dernière mise à jour » au lieu d'interrompre le passage.
+
 ## 0.27.0
 
 Corrections après la campagne de tests du 01/12/2026.
@@ -21,10 +25,6 @@ Corrections après la campagne de tests du 01/12/2026.
 - Validation d'une demande dont l'activité était déjà inscrite : « rien de créé en double » au lieu de « Inscription créée ».
 - Import de relevé : une ligne à date invalide est signalée (« Ligne N ignorée (date invalide) ») au lieu de disparaître.
 - Venues sans inscription : téléphone saisi par l'animateur mis en forme (06 12 34 56 78).
-
-## 0.26.1
-
-- Justificatifs : premier index refusé par MariaDB (taille cumulée d'un dossier de plus de 2 Go hors de la colonne) ; la taille n'est plus gardée que pour les fichiers. Une erreur de base pendant l'index est maintenant affichée dans « Dernière mise à jour » au lieu d'interrompre le passage.
 
 ## 0.26.0
 
