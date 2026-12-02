@@ -22,6 +22,10 @@ Corrections après la campagne de tests du 01/12/2026.
 - Import de relevé : une ligne à date invalide est signalée (« Ligne N ignorée (date invalide) ») au lieu de disparaître.
 - Venues sans inscription : téléphone saisi par l'animateur mis en forme (06 12 34 56 78).
 
+## 0.26.1
+
+- Justificatifs : premier index refusé par MariaDB (taille cumulée d'un dossier de plus de 2 Go hors de la colonne) ; la taille n'est plus gardée que pour les fichiers. Une erreur de base pendant l'index est maintenant affichée dans « Dernière mise à jour » au lieu d'interrompre le passage.
+
 ## 0.26.0
 
 - Justificatifs (mini-GED) : les documents de SharePoint (dossiers « Compte » et « Chèques » de la bibliothèque de l'association) sont indexés par Microsoft Graph, en lecture seule ; ils restent dans SharePoint. L'application garde le nom, le dossier, la date, le tiers et le type lus dans le nom du fichier (« JJ.MM.AA - TIERS - … », remises de chèques, extraits et factures de commissions de la banque, photos de chèques), et les montants lus dans le texte des PDF (pas dans les scans).

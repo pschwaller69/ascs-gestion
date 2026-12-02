@@ -77,7 +77,7 @@ $el = static fn (string $id, string $nom, ?string $parent, bool $dossier = false
     + ($dossier ? ['folder' => ['childCount' => 1]] : ['file' => ['mimeType' => 'application/pdf'], 'size' => 900]) + $plus;
 $etat = [
     'pages' => [
-        [['id' => 'racine', 'name' => 'root', 'root' => [], 'folder' => []], $el('d-compte', 'Compte', 'racine', true), $el('d-photos', 'Photos', 'racine', true),
+        [['id' => 'racine', 'name' => 'root', 'root' => [], 'folder' => [], 'size' => 9876543210], $el('d-compte', 'Compte', 'racine', true, ['size' => 5000000000]), $el('d-photos', 'Photos', 'racine', true),
          $el('d-cheques', 'Chèques', 'racine', true), $el('d-2627', '2026-2027', 'd-compte', true), $el('d-nov', '03 - NOVEMBRE', 'd-2627', true)],
         [$el('f-fftda', '26.11.26 - FFTDA - TKD - LICENCE - Facture_0000084562.pdf', 'd-nov'),
          $el('f-com', 'Facture de commissions Compte 07348 000211783 01 C_C Eurocompte Asso Tranquillité ASS SPORTIVE ET CULTURELLE DES au 2026-11-10.pdf', 'd-nov'),

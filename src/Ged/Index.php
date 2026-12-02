@@ -87,8 +87,11 @@ final class Index
             $resume = $changes . ' changement(s) lu(s), ' . $e['fichiers'] . ' justificatif(s) indexé(s)'
                 . ($textes ? ', montants lus dans ' . $textes . ' PDF' : '') . ($e['a_lire'] ? ' (' . $e['a_lire'] . ' PDF encore à lire)' : '');
             $ok = true;
-        } catch (RuntimeException $ex) {
-            $resume = $ex->getMessage();
+        } catch (\Throwable $ex) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            $resume = $ex instanceof RuntimeException ? $ex->getMessage() : 'Erreur : ' . $ex->getMessage();
             $ok = false;
         }
         Parametres::set($this->pdo, 'ged_derniere', (string) json_encode(['quand' => date('Y-m-d H:i:s'), 'resume' => $resume, 'ok' => $ok], JSON_UNESCAPED_UNICODE));
@@ -183,7 +186,9 @@ final class Index
                 $up->execute([
                     'item_id' => $id, 'parent_id' => isset($it['root']) ? null : ($it['parentReference']['id'] ?? null),
                     'nom' => mb_substr(Nom::masquer((string) ($it['name'] ?? '')), 0, 255), 'dossier' => isset($it['folder']) || isset($it['root']) ? 1 : 0,
-                    'racine' => isset($it['root']) ? 1 : 0, 'taille' => isset($it['size']) ? (int) $it['size'] : null, 'modifie_le' => $mod,
+                    'racine' => isset($it['root']) ? 1 : 0,
+                    // taille des fichiers seulement (celle d'un dossier, cumulée, dépasse vite la colonne INT)
+                    'taille' => isset($it['file'], $it['size']) ? min((int) $it['size'], 2147483647) : null, 'modifie_le' => $mod,
                     'web_url' => $it['webUrl'] ?? null, 'suivi' => 0, 'texte_lu' => $lu, 'vu_le' => $maintenant,
                 ]);
             }
