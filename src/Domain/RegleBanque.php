@@ -89,10 +89,13 @@ final class RegleBanque
     public static function motsDistinctifs(string $texte): array
     {
         $mots = [];
-        foreach (preg_split('/\s+/', mb_strtoupper($texte)) as $m) {
-            $m = preg_replace('/[^\p{L}]/u', '', $m) ?? '';
-            if (mb_strlen($m) >= 4 && !in_array($m, self::MOTS_VIDES, true)) {
-                $mots[] = $m;
+        foreach (preg_split('/\s+/', mb_strtoupper($texte)) as $brut) {
+            // « ASSIST'CLIC » donne ASSISTCLIC (et ASSIST, CLIC) ; « FFTDA-LICENCE » donne FFTDA et LICENCE
+            $formes = array_merge([preg_replace('/[^\p{L}]/u', '', $brut) ?? ''], preg_split('/[^\p{L}]+/u', $brut) ?: []);
+            foreach ($formes as $m) {
+                if (mb_strlen($m) >= 4 && !in_array($m, self::MOTS_VIDES, true)) {
+                    $mots[] = $m;
+                }
             }
         }
         return array_values(array_unique($mots));

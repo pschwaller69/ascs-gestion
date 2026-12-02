@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.30.1
+
+- Ventilation rapide : les mots collés par un tiret ou une apostrophe dans le libellé de la banque (« FFTDA-LICENCE », « ASSIST'CLIC ») sont reconnus pour proposer le bon bouton en premier.
+
 ## 0.30.0
 
 - Ventilation rapide (comme les boutons de WinDev) : sur la page d'une opération bancaire, chaque règle d'affectation active est un bouton qui remplit la ventilation (sections, catégories, parts, observation) ; il reste à vérifier et enregistrer. Les boutons dont un mot distinctif (nom du prestataire…) se trouve dans le libellé passent en premier, les autres sont repliés. Utile quand la banque n'écrit pas toujours le libellé de la même façon (« VIR BESSON SOPHRO SEPT 26 » pour la règle « VIR BESSON FACTURE »).
