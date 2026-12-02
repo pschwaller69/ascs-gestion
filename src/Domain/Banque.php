@@ -428,16 +428,103 @@ final class Banque
     public function preparer(string $numero, array $lignes): array
     {
         $existe = $this->pdo->prepare('SELECT COUNT(*) FROM compte WHERE numero_compte = ? AND (ligne_import = ? OR (date_operation = ? AND ABS(valeur - ?) < 0.005 AND libelle = ?))');
+        // Même opération déjà enregistrée sur un autre compte (mauvais compte choisi, ou ancien numéro du même compte :
+        // 20351008 devenu 21178308). Le solde doit aussi correspondre quand il est connu des deux côtés.
+        $ailleurs = $this->pdo->prepare('SELECT numero_compte FROM compte WHERE numero_compte <> ? AND date_operation = ? AND ABS(valeur - ?) < 0.005 AND libelle = ?
+            AND (solde IS NULL OR ? IS NULL OR ABS(solde - ?) < 0.005) ORDER BY id LIMIT 1');
+        $remises = new Remises($this->pdo);
         $vus = [];
         foreach ($lignes as &$l) {
-            $existe->execute([$numero, $l['brut'], $l['date'], $l['valeur'], mb_substr($l['libelle'], 0, 255)]);
+            $lib = mb_substr($l['libelle'], 0, 255);
+            $existe->execute([$numero, $l['brut'], $l['date'], $l['valeur'], $lib]);
             $cleDoublon = $l['date'] . '|' . $l['valeur'] . '|' . $l['libelle'] . '|' . $l['solde'];
             $l['deja'] = (int) $existe->fetchColumn() > 0 || isset($vus[$cleDoublon]);
             $vus[$cleDoublon] = true;
+            $l['ailleurs'] = null;
+            if (!$l['deja']) {
+                $ailleurs->execute([$numero, $l['date'], $l['valeur'], $lib, $l['solde'], $l['solde']]);
+                $autre = $ailleurs->fetchColumn();
+                if ($autre !== false) {
+                    $l['deja'] = true;
+                    $l['ailleurs'] = (string) $autre;
+                }
+            }
             $l['proposition'] = $l['deja'] ? null : $this->proposition($l['libelle'], (float) $l['valeur']);
+            $l['remise'] = !$l['deja'] && !$l['proposition'] ? $remises->pourLigne($numero, $l['libelle'], (float) $l['valeur'], $l['date']) : null;
+            $l['impaye'] = !$l['deja'] ? $this->chequeImpaye($l['libelle']) : null;
             $l['saison_id'] = $this->saisonDe($l['date']);
         }
         return $lignes;
+    }
+
+    /**
+     * Chèque impayé (« IMPAYE CHEQUE 9436923 CPTE CLOS … ») : numéro du chèque et règlements qui portent ce numéro.
+     * @return ?array{numero:string,reglements:list<array<string,mixed>>}
+     */
+    public function chequeImpaye(string $libelle): ?array
+    {
+        if (!preg_match('/^IMPAYE\s+CH(?:E|È)QUE\s+N?\s*0*(\d{4,})/iu', trim($libelle), $m)) {
+            return null;
+        }
+        $st = $this->pdo->prepare("SELECT r.id, r.montant, r.identifiant, r.date_reglement, a.nom, a.prenom, s.titre AS section, sa.titre AS saison, i.id AS inscription_id
+            FROM reglement r JOIN inscription i ON i.id = r.inscription_id JOIN adherent a ON a.id = i.adherent_id
+            JOIN section s ON s.id = i.section_id JOIN saison sa ON sa.id = i.saison_id
+            WHERE r.identifiant LIKE ? ESCAPE '!' ORDER BY r.date_reglement DESC, r.id DESC LIMIT 20");
+        $st->execute(['%' . $m[1]]);
+        $regs = array_values(array_filter($st->fetchAll(), static fn ($r) => ltrim(preg_replace('/\D/', '', (string) $r['identifiant']), '0') === $m[1]));
+        return ['numero' => $m[1], 'reglements' => $regs];
+    }
+
+    /** Numéro de compte écrit dans le nom du fichier exporté par la banque (« 00021178301_1.csv » → « 21178301 »). */
+    public static function numeroDuFichier(string $nom): ?string
+    {
+        $nom = pathinfo($nom, PATHINFO_FILENAME);
+        if (!preg_match_all('/\d{8,}/', $nom, $m)) {
+            return null;
+        }
+        $n = ltrim($m[0][0], '0');
+        return strlen($n) >= 8 ? $n : null;
+    }
+
+    /** Deux écritures du même numéro de compte (zéros de tête, ou numéro complet avec code guichet). */
+    public static function memeCompte(string $a, string $b): bool
+    {
+        $a = ltrim(preg_replace('/\D/', '', $a), '0');
+        $b = ltrim(preg_replace('/\D/', '', $b), '0');
+        if ($a === '' || $b === '') {
+            return false;
+        }
+        return $a === $b || (strlen($a) >= 8 && strlen($b) >= 8 && (str_ends_with($a, $b) || str_ends_with($b, $a)));
+    }
+
+    /**
+     * Raisons de penser que le relevé n'est pas celui du compte choisi.
+     * @param list<array<string,mixed>> $apercu lignes préparées
+     * @return list<string>
+     */
+    public function alertesCompte(string $numero, array $apercu, string $nomFichier): array
+    {
+        $out = [];
+        $f = self::numeroDuFichier($nomFichier);
+        if ($f !== null && !self::memeCompte($f, $numero)) {
+            $out[] = sprintf('Le nom du fichier indique le compte %s, mais le compte choisi est %s.', $f, $numero);
+        }
+        $ailleurs = array_unique(array_filter(array_column($apercu, 'ailleurs')));
+        if ($ailleurs) {
+            $out[] = sprintf('%d opération(s) du fichier sont déjà enregistrées sur le compte %s : elles ne seront pas importées.',
+                count(array_filter($apercu, static fn ($l) => $l['ailleurs'] !== null)), implode(', ', $ailleurs));
+        }
+        $ici = count(array_filter($apercu, static fn ($l) => $l['deja'] && $l['ailleurs'] === null));
+        $dates = array_column($apercu, 'date');
+        if ($ici === 0 && $dates) {
+            $st = $this->pdo->prepare('SELECT COUNT(*) FROM compte WHERE numero_compte = ? AND date_operation BETWEEN ? AND ?');
+            $st->execute([$numero, min($dates), max($dates)]);
+            $n = (int) $st->fetchColumn();
+            if ($n > 0) {
+                $out[] = sprintf('Aucune opération du fichier n\'est connue sur le compte %s, qui a pourtant %d opération(s) sur la même période.', $numero, $n);
+            }
+        }
+        return $out;
     }
 
     public function saisonDe(string $date): ?int

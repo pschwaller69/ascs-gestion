@@ -144,27 +144,37 @@ final class BanqueController
 
     public function import(array $p): string
     {
-        return $this->app->render('banque/import', ['comptes' => $this->b->comptes(), 'apercu' => null, 'numero' => '', 'format' => '', 'erreurs' => []], 'Import d\'un relevé', 'financier');
+        return $this->app->render('banque/import', ['comptes' => $this->b->comptes(), 'apercu' => null, 'numero' => '', 'format' => '', 'erreurs' => [], 'alertes' => []], 'Import d\'un relevé', 'financier');
     }
 
     public function lire(array $p): string
     {
         $numero = preg_replace('/\D/', '', (string) ($_POST['numero'] ?? '')) ?: preg_replace('/\D/', '', (string) ($_POST['numero_autre'] ?? ''));
         $f = $_FILES['releve'] ?? null;
+        $nomFichier = (string) ($f['name'] ?? '');
+        if ($numero === '' && ($duFichier = Banque::numeroDuFichier($nomFichier)) !== null) {
+            $numero = $duFichier; // « Autre compte » sans numéro : celui du nom du fichier
+        }
         if ($numero === '' || !$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name']) || (int) $f['size'] > 5 * 1024 * 1024) {
             $this->app->flash('erreur', 'Choisissez le compte et le fichier du relevé (CSV ou OFX, 5 Mo au plus).');
             $this->app->redirect('/banque/import');
         }
         $lu = Banque::lire((string) file_get_contents((string) $f['tmp_name']));
         $apercu = $this->b->preparer($numero, $lu['lignes']);
-        $_SESSION['import_banque'] = ['numero' => $numero, 'lignes' => $lu['lignes'], 'quand' => time()];
-        return $this->app->render('banque/import', ['comptes' => $this->b->comptes(), 'apercu' => $apercu, 'numero' => $numero, 'format' => $lu['format'], 'erreurs' => $lu['erreurs']] + $this->options(),
+        $alertes = $this->b->alertesCompte($numero, $apercu, $nomFichier);
+        $_SESSION['import_banque'] = ['numero' => $numero, 'lignes' => $lu['lignes'], 'quand' => time(), 'alertes' => $alertes];
+        return $this->app->render('banque/import', ['comptes' => $this->b->comptes(), 'apercu' => $apercu, 'numero' => $numero, 'format' => $lu['format'], 'erreurs' => $lu['erreurs'],
+            'alertes' => $alertes] + $this->options(),
             'Import d\'un relevé', 'financier');
     }
 
     public function confirmer(array $p): void
     {
         $i = $_SESSION['import_banque'] ?? null;
+        if ($i && !empty($i['alertes']) && empty($_POST['forcer'])) {
+            $this->app->flash('erreur', 'Le relevé ne semble pas être celui du compte ' . $i['numero'] . ' : cochez la confirmation pour l\'importer quand même, ou choisissez de nouveau le compte et le fichier.');
+            $this->app->redirect('/banque/import');
+        }
         unset($_SESSION['import_banque']);
         if (!$i || time() - (int) $i['quand'] > 3600) {
             $this->app->flash('erreur', 'Import expiré : choisissez de nouveau le fichier.');

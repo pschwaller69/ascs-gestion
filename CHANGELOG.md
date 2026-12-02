@@ -3,6 +3,16 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.29.1
+
+Import des relevés : corrections après l'essai du 02/12/2026 sur les vrais fichiers de la Société Générale (Windows-1252, débits négatifs, numéro de compte seulement dans le nom du fichier).
+- Mauvais compte : alerte si le nom du fichier (`00021178301_1.csv`) indique un autre compte que celui choisi, si des opérations du fichier sont déjà sur un autre compte, ou si aucune opération n'est connue alors que le compte en a sur la période. L'import demande alors une confirmation.
+- Opérations déjà enregistrées sur un autre compte (même date, montant, libellé et solde) : reconnues et jamais importées en double. Couvre les changements de numéro de la banque (lignes de 20351008 lues dans un relevé 21178308).
+- « Autre compte » sans numéro saisi : le numéro est pris dans le nom du fichier.
+- Remises de chèques : l'aperçu n'annonçait « rapprochée automatiquement » que d'après le libellé. Il indique maintenant la remise trouvée (même bordereau, ou même montant), sinon « aucune remise correspondante ». Le décompte de l'aperçu suit celui de l'import.
+- Chèque impayé (« IMPAYE CHEQUE n° … ») : signalé dans l'aperçu avec le ou les règlements qui portent ce numéro de chèque (lien vers l'inscription).
+- Test `tests/banque.php` (26 contrôles).
+
 ## 0.29.0
 
 - Justificatifs > Classement : renommage et rangement assistés dans SharePoint.

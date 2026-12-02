@@ -235,6 +235,33 @@ final class Remises
      *
      * @return array{ventilees:int,ecarts:int}
      */
+    /**
+     * Remise de l'application qui sera rapprochée d'une ligne de relevé pas encore importée (aperçu de l'import) :
+     * même règle que rapprocher() — numéro de bordereau, sinon montant exact entre 0 et 21 jours après le dépôt (remise unique).
+     * @return ?array{id:int,numero:?string,date_pose:string,total:float,par:string}
+     */
+    public function pourLigne(string $numeroCompte, string $libelle, float $valeur, string $date): ?array
+    {
+        if (!preg_match('/^REM\s+CHQ\b/i', trim($libelle)) || $valeur <= 0) {
+            return null;
+        }
+        $total = '(SELECT COALESCE(SUM(c.montant),0) FROM remise_cheque c WHERE c.remise_id = r.id)';
+        $bonCompte = static fn ($r) => !$r['numero_compte'] || Banque::memeCompte((string) $r['numero_compte'], $numeroCompte);
+        if (preg_match('/REM\s+CHQ\s+N\s*0*(\d+)/i', $libelle, $m)) {
+            $st = $this->pdo->query("SELECT r.id, r.numero, r.numero_compte, r.date_pose, $total AS total FROM remise r WHERE r.numero IS NOT NULL AND r.numero <> ''");
+            foreach ($st->fetchAll() as $r) {
+                if (ltrim(preg_replace('/\D/', '', (string) $r['numero']), '0') === $m[1] && $bonCompte($r)) {
+                    return ['id' => (int) $r['id'], 'numero' => $r['numero'], 'date_pose' => $r['date_pose'], 'total' => (float) $r['total'], 'par' => 'bordereau'];
+                }
+            }
+        }
+        $st = $this->pdo->prepare("SELECT r.id, r.numero, r.numero_compte, r.date_pose, $total AS total FROM remise r
+            WHERE r.compte_id IS NULL AND COALESCE(r.date_depot, r.date_pose) BETWEEN ? AND ?");
+        $st->execute([date('Y-m-d', strtotime($date . ' -21 days')), $date]);
+        $c = array_values(array_filter($st->fetchAll(), static fn ($r) => $bonCompte($r) && abs((float) $r['total'] - $valeur) < 0.005));
+        return count($c) === 1 ? ['id' => (int) $c[0]['id'], 'numero' => $c[0]['numero'], 'date_pose' => $c[0]['date_pose'], 'total' => (float) $c[0]['total'], 'par' => 'montant'] : null;
+    }
+
     public function rapprocher(): array
     {
         $res = ['ventilees' => 0, 'ecarts' => 0];
