@@ -70,6 +70,23 @@ if ($chemin === '/v1.0/drives/drive-1/root/delta') {
     $json(200, $r);
     return;
 }
+// Renommage / déplacement (PATCH) et création de dossier (POST children)
+if ($_SERVER['REQUEST_METHOD'] === 'PATCH' && preg_match('#^/v1.0/drives/drive-1/items/([^/:]+)$#', $chemin, $m)) {
+    $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
+    if (in_array($b['name'] ?? '', $etat['noms_pris'] ?? [], true)) {
+        $json(409, ['error' => ['code' => 'nameAlreadyExists', 'message' => 'Name already exists']]);
+        return;
+    }
+    file_put_contents(getenv('FAUX_GRAPH_ETAT') . '.patch', json_encode(['id' => $m[1]] + $b) . "\n", FILE_APPEND);
+    $json(200, ['id' => $m[1], 'name' => $b['name'], 'parentReference' => $b['parentReference'], 'webUrl' => 'https://ascs.sharepoint.com/' . rawurlencode($b['name']),
+        'lastModifiedDateTime' => '2026-12-02T18:00:00Z']);
+    return;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && preg_match('#^/v1.0/drives/drive-1/items/([^/]+)/children$#', $chemin, $m)) {
+    $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
+    $json(201, ['id' => 'd-cree-' . md5((string) $b['name']), 'name' => $b['name'], 'folder' => ['childCount' => 0], 'webUrl' => 'https://ascs.sharepoint.com/d']);
+    return;
+}
 if (preg_match('#^/v1.0/drives/drive-1/items/([^/]+)/content$#', $chemin, $m)) {
     header('Location: ' . $base . '/dl/' . $m[1], true, 302);
     return;

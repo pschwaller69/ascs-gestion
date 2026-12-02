@@ -8,6 +8,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/autoload.php';
 
 use Ascs\Contacts\Graph;
+use Ascs\Ged\Classement;
 use Ascs\Ged\Index;
 use Ascs\Ged\Nom;
 use Ascs\Ged\PdfTexte;
@@ -73,6 +74,7 @@ file_put_contents("$tmp/remise.pdf", $pdf('Remise de cheques total 1 520,00'));
 $scan = static fn (string $x) => "%PDF-1.4\n% SCAN-$x\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 file_put_contents("$tmp/scanA.pdf", $scan('A'));
 file_put_contents("$tmp/scanB.pdf", $scan('B'));
+file_put_contents("$tmp/scanC.pdf", $scan('C'));
 $check('lecture simple du PDF de test', in_array(93.19, PdfTexte::montants(PdfTexte::lectureSimple((string) file_get_contents("$tmp/fftda.pdf"))), true));
 
 echo "Index (faux Graph)\n";
@@ -92,13 +94,16 @@ $etat = [
          $el('f-chq', '2026101417345417 - M OU MME COTELLE PATRICK OU - 69140 RILLIEUX LA PAPE - CHEQUE N 0743257.jpg', 'd-cheques'),
          $el('f-xlsx', 'Export Excel.xlsx', 'd-2627'),
          $el('f-scanA', '21.11.26 - TICKET-23112026143736.pdf', 'd-nov'),
-         $el('f-scanB', 'scan_0034.pdf', 'd-nov')],
+         $el('f-scanB', 'scan_0034.pdf', 'd-nov'),
+         $el('d-ac', 'A CLASSER', 'd-compte', true),
+         $el('f-ac', 'scan_0099.pdf', 'd-ac', false, ['lastModifiedDateTime' => '2026-12-02T09:00:00Z'])],
     ],
     'changements' => [
         ['id' => 'f-free', 'deleted' => ['state' => 'deleted'], 'parentReference' => ['id' => 'd-nov']],
         $el('f-free2', '03.11.26 - FREE - Facture mobile B725-019043062.pdf', 'd-nov'),
     ],
-    'contenus' => ['f-fftda' => "$tmp/fftda.pdf", 'f-com' => "$tmp/com.pdf", 'f-remise' => "$tmp/remise.pdf", 'f-scanA' => "$tmp/scanA.pdf", 'f-scanB' => "$tmp/scanB.pdf"],
+    'contenus' => ['f-fftda' => "$tmp/fftda.pdf", 'f-com' => "$tmp/com.pdf", 'f-remise' => "$tmp/remise.pdf", 'f-scanA' => "$tmp/scanA.pdf", 'f-scanB' => "$tmp/scanB.pdf", 'f-ac' => "$tmp/scanC.pdf"],
+    'noms_pris' => ['20.11.26 - LYON ARCHERIE - Facture F-778.pdf'],
     'ocr' => [
         'A' => ['content' => "SAS PANIFRAIS\nTicket 4521\nTOTAL TTC 48,30 EUR", 'pages' => [['pageNumber' => 1]], 'documents' => [['fields' => [
             'VendorName' => ['type' => 'string', 'valueString' => 'SAS PANIFRAIS', 'content' => 'SAS PANIFRAIS'],
@@ -106,6 +111,11 @@ $etat = [
             'InvoiceId' => ['type' => 'string', 'valueString' => '4521'],
             'InvoiceTotal' => ['type' => 'currency', 'valueCurrency' => ['amount' => 48.3, 'currencyCode' => 'EUR']],
         ]]]],
+        'C' => ['content' => "LYON ARCHERIE\nFacture F-778\nTotal 89,90", 'pages' => [['pageNumber' => 1]], 'documents' => [['fields' => [
+            'VendorName' => ['type' => 'string', 'valueString' => 'SARL Lyon Archerie'],
+            'InvoiceDate' => ['type' => 'date', 'valueDate' => '2026-11-20'],
+            'InvoiceId' => ['type' => 'string', 'valueString' => 'F-778'],
+            'InvoiceTotal' => ['type' => 'currency', 'valueCurrency' => ['amount' => 89.9, 'currencyCode' => 'EUR']]]]]],
         'B' => ['content' => 'Facture', 'pages' => [['pageNumber' => 1]], 'documents' => [['fields' => [
             'InvoiceTotal' => ['type' => 'currency', 'valueCurrency' => ['amount' => 12.5, 'currencyCode' => 'EUR']]]]]],
     ],
@@ -124,7 +134,7 @@ $cfg = \Ascs\Config::load();
 $cfg = ['m365_tenant' => 'tenant', 'm365_client_id' => 'id', 'm365_secret' => 'secret', 'm365_boite' => '', 'm365_login_url' => "http://127.0.0.1:$port",
     'm365_graph_url' => "http://127.0.0.1:$port/v1.0", 'ged_site' => 'https://ascs.sharepoint.com/sites/ASCS', 'ged_bibliotheque' => 'Documents',
     'ged_dossiers' => 'Compte, Cheques', 'ocr_endpoint' => "http://127.0.0.1:$port", 'ocr_cle' => 'cle-test', 'ocr_modele' => 'prebuilt-invoice',
-    'ocr_pages_mois' => 2, 'ocr_taille_max' => 4000000] + $cfg;
+    'ocr_pages_mois' => 4, 'ocr_taille_max' => 4000000, 'ged_a_classer' => 'Compte/A CLASSER'] + $cfg;
 $i = new Index($pdo, Graph::depuisConfig($cfg, false), $cfg);
 $r = $i->executer(10, 5);
 $check('premier passage', $r['ok'], $r['resume']);
@@ -135,8 +145,15 @@ $check('dossiers suivis (Compte, Chèques sans accent dans le réglage), pas Pho
     && (int) $q("SELECT suivi FROM ged_element WHERE item_id = 'f-photo'") === 0 && (int) $q("SELECT suivi FROM ged_element WHERE item_id = 'd-compte'") === 0);
 $check('montants lus dans les PDF', (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-fftda'") === 93.19
     && (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-remise'") === 1520.0);
-$check('OCR : un seul scan lu (quota de 2 pages : le suivant en demanderait 2 de plus)', (int) $q("SELECT COUNT(*) FROM ged_ocr") === 1
-    && str_contains($r['resume'], 'pages OCR gratuites du mois utilisées'), $r['resume']);
+$check('OCR : dossier à classer lu en premier, 3 scans lus', (int) $q("SELECT COUNT(*) FROM ged_ocr WHERE statut = 'ok'") === 3
+    && $q("SELECT statut FROM ged_ocr WHERE item_id = 'f-ac'") === 'ok', $r['resume']);
+$pdo->exec("DELETE FROM ged_ocr WHERE item_id = 'f-scanB'");
+$pdo->exec("DELETE FROM ged_montant WHERE item_id = 'f-scanB'");
+$pdo->exec("INSERT INTO ged_ocr (item_id, quand, pages, statut) VALUES ('quota', '" . date('Y-m-d H:i:s') . "', 2, 'ok')");
+$r2 = $i->lireOcr($i->drive(), 5);
+$check('OCR : arrêt au quota du mois', $r2['lus'] === 0 && str_contains((string) $r2['message'], 'pages OCR gratuites'), json_encode($r2, JSON_UNESCAPED_UNICODE));
+$pdo->exec("DELETE FROM ged_ocr WHERE item_id = 'quota'");
+$i->lireOcr($i->drive(), 5);
 $check('OCR : fournisseur, date et total gardés', $q("SELECT fournisseur FROM ged_ocr WHERE item_id = 'f-scanA'") === 'SAS PANIFRAIS'
     && (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-scanA' AND montant = 48.30") === 48.3);
 $check('OCR : relevés et chèques jamais envoyés', !$q("SELECT 1 FROM ged_ocr WHERE item_id IN ('f-extrait', 'f-chq')"));
@@ -169,7 +186,7 @@ $check('scan lu par OCR : total et fournisseur, proposition sûre', ($p[0]['doc'
     json_encode(array_map(static fn ($x) => [$x['doc']['item_id'], $x['score'], $x['raisons']], $p), JSON_UNESCAPED_UNICODE));
 $per = ['du' => '2026-09-01', 'au' => '2027-08-31'];
 $s = $rap->sansJustificatif('21178301', $per);
-$check('6 opérations sans justificatif', count($s) === 6);
+$check('6 opérations sans justificatif', count($s) === 6, (string) count($s));
 $n = $rap->relierSurs('21178301', $per, 'test@ascs.fr');
 $check('4 propositions sûres reliées d\'un coup', $n === 4, (string) $n);
 $check('2 opérations restent sans justificatif', count($rap->sansJustificatif('21178301', $per)) === 2);
@@ -193,6 +210,41 @@ $check('par mot', count($rap->rechercher('FFTDA')) === 1);
 $check('par fournisseur lu par OCR', ($rap->rechercher('PANIFRAIS')[0]['item_id'] ?? '') === 'f-scanA');
 $check('par montant lu dans le PDF', ($rap->rechercher('', 1520.0)[0]['item_id'] ?? '') === 'f-remise');
 $check('par dates', count($rap->rechercher('', null, '2026-11-10', '2026-11-15')) === 2);
+
+echo "Classement\n";
+$cl = new Classement($pdo, Graph::depuisConfig($cfg, false), $cfg);
+$pr = $cl->propositions('a_classer', '2026-2027');
+$check('scan à classer : nom et dossier proposés', count($pr) === 1 && $pr[0]['nom'] === '20.11.26 - LYON ARCHERIE - Facture F-778.pdf'
+    && $pr[0]['dossier'] === 'Compte/2026-2027/03 - NOVEMBRE', json_encode($pr[0] ?? null, JSON_UNESCAPED_UNICODE));
+$chemin = $cl->appliquer('f-ac', $pr[0]['nom'], $pr[0]['dossier'], 'test');
+$check('rangé, « (2) » ajouté car le nom existe déjà', $chemin === 'Compte/2026-2027/03 - NOVEMBRE/20.11.26 - LYON ARCHERIE - Facture F-778 (2).pdf', $chemin);
+$check('index à jour (chemin, plus dans le dossier à classer)', $q("SELECT chemin FROM ged_element WHERE item_id = 'f-ac'") === $chemin && $cl->propositions('a_classer', '2026-2027') === []);
+$chemin = $cl->appliquer('f-scanA', '21.11.26 - PANIFRAIS - Ticket', 'Compte/2026-2027/04 - DECEMBRE', 'test');
+$check('dossier manquant créé, extension gardée', $chemin === 'Compte/2026-2027/04 - DECEMBRE/21.11.26 - PANIFRAIS - Ticket.pdf'
+    && (int) $q("SELECT COUNT(*) FROM ged_element WHERE nom = '04 - DECEMBRE' AND dossier = 1") === 1, $chemin);
+$j = $cl->journal();
+$cl->annuler((int) $j[0]['id'], 'test');
+$check('annulation : ancien nom et ancien dossier', $q("SELECT chemin FROM ged_element WHERE item_id = 'f-scanA'") === 'Compte/2026-2027/03 - NOVEMBRE/21.11.26 - TICKET-23112026143736.pdf'
+    && $q('SELECT annule_le FROM ged_classement WHERE id = ' . (int) $j[0]['id']) !== null);
+$err = '';
+try {
+    $cl->appliquer('f-extrait', 'x', 'Compte/2026-2027', 'test');
+} catch (\RuntimeException $e) {
+    $err = $e->getMessage();
+}
+$check('relevés jamais renommés', $err !== '');
+$err = '';
+try {
+    $cl->appliquer('f-scanB', 'x', 'Photos', 'test');
+} catch (\RuntimeException $e) {
+    $err = $e->getMessage();
+}
+$check('destination hors dossiers suivis refusée', str_contains($err, 'dossiers suivis'));
+$h = $cl->propositions('hors_regle', '2026-2027');
+$noms = array_map(static fn ($x) => (string) $x['doc']['nom'], $h);
+$check('noms hors règle : scan_0034 listé, noms conformes absents', in_array('scan_0034.pdf', $noms, true) && !in_array('26.11.26 - FFTDA - TKD - LICENCE - Facture_0000084562.pdf', $noms, true), json_encode($noms));
+$check('proposition de nom : JJ.MM.AA - TIERS', Classement::tiers('SAS Panifrais & Cie.') === 'PANIFRAIS & CIE' && Classement::saison('2026-08-31') === '2025-2026'
+    && Classement::rangMois(9) === 1 && Classement::rangMois(8) === 12);
 
 proc_terminate($srv);
 array_map('unlink', glob("$tmp/*"));

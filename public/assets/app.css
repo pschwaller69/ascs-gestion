@@ -647,3 +647,5 @@ input, select, textarea { max-width: 100%; }
 .liste-justif li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
 .liste-justif li .ico { width: 1rem; height: 1rem; vertical-align: -3px; }
 .liste-justif form.en-ligne { display: inline-flex; margin-left: .5rem; }
+/* Classement des justificatifs (0.29.0) */
+.champ-large { width: 100%; min-width: 16rem; }

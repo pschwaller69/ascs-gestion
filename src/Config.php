@@ -6,7 +6,7 @@ namespace Ascs;
 /** Configuration lue dans l'environnement ou dans le fichier .env à la racine du projet. */
 final class Config
 {
-    /** @return array{driver:string,host:string,name:string,user:string,pass:string,sqlite_path:string,setup_code:string,app_url:string,public_url:string,essai_url:string,ha_client_id:string,ha_client_secret:string,ha_organisation:string,ha_webhook_token:string,ha_api_url:string,mail_transport:string,smtp_host:string,smtp_port:string,smtp_user:string,smtp_pass:string,smtp_securite:string,smtp_mailing_user:string,smtp_mailing_pass:string,imap_host:string,imap_port:string,imap_user:string,imap_pass:string,imap_securite:string,imap_actif:string,sms_url:string,sms_user:string,sms_pass:string,sms_transport:string,m365_tenant:string,m365_client_id:string,m365_secret:string,m365_boite:string,m365_login_url:string,m365_graph_url:string,ged_site:string,ged_bibliotheque:string,ged_dossiers:string,ocr_endpoint:string,ocr_cle:string,ocr_modele:string,ocr_pages_mois:int,ocr_taille_max:int} */
+    /** @return array{driver:string,host:string,name:string,user:string,pass:string,sqlite_path:string,setup_code:string,app_url:string,public_url:string,essai_url:string,ha_client_id:string,ha_client_secret:string,ha_organisation:string,ha_webhook_token:string,ha_api_url:string,mail_transport:string,smtp_host:string,smtp_port:string,smtp_user:string,smtp_pass:string,smtp_securite:string,smtp_mailing_user:string,smtp_mailing_pass:string,imap_host:string,imap_port:string,imap_user:string,imap_pass:string,imap_securite:string,imap_actif:string,sms_url:string,sms_user:string,sms_pass:string,sms_transport:string,m365_tenant:string,m365_client_id:string,m365_secret:string,m365_boite:string,m365_login_url:string,m365_graph_url:string,ged_site:string,ged_bibliotheque:string,ged_dossiers:string,ocr_endpoint:string,ocr_cle:string,ocr_modele:string,ocr_pages_mois:int,ocr_taille_max:int,ged_a_classer:string} */
     public static function load(?string $root = null): array
     {
         $root ??= dirname(__DIR__);
@@ -83,6 +83,8 @@ final class Config
             // Dossiers de la bibliothèque à indexer (premier niveau), séparés par des virgules
             'ged_dossiers'     => $get('GED_DOSSIERS', 'Compte,Chèques'),
             // OCR des justificatifs scannés : Azure AI Document Intelligence (ressource « Document Intelligence », offre gratuite F0)
+            // Dossier de dépôt des scans à ranger (chemin dans la bibliothèque) : l'application propose nom et dossier de destination
+            'ged_a_classer'    => trim($get('GED_A_CLASSER', 'Compte/A CLASSER'), '/'),
             'ocr_endpoint'     => rtrim($get('OCR_ENDPOINT'), '/'),
             'ocr_cle'          => $get('OCR_CLE'),
             'ocr_modele'       => $get('OCR_MODELE', 'prebuilt-invoice'),

@@ -104,8 +104,9 @@ final class Index
               AND e.montant_nom IS NULL AND (e.taille IS NULL OR e.taille <= ?)
               AND ((LOWER(e.nom) LIKE '%.pdf' AND e.texte_lu = 1) OR LOWER(e.nom) LIKE '%.jpg' OR LOWER(e.nom) LIKE '%.jpeg'
                    OR LOWER(e.nom) LIKE '%.png' OR LOWER(e.nom) LIKE '%.heic')
-            ORDER BY e.date_doc DESC, e.modifie_le DESC LIMIT " . max(1, $max));
-        $st->execute([(int) $this->cfg['ocr_taille_max']]);
+            ORDER BY CASE WHEN e.chemin LIKE ? THEN 0 ELSE 1 END, e.date_doc DESC, e.modifie_le DESC LIMIT " . max(1, $max));
+        // Dossier « à classer » d'abord : ses scans attendent nom et dossier
+        $st->execute([(int) $this->cfg['ocr_taille_max'], ($this->cfg['ged_a_classer'] ?? 'Compte/A CLASSER') . '/%']);
         return $st->fetchAll();
     }
 

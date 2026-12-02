@@ -3,6 +3,15 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.29.0
+
+- Justificatifs > Classement : renommage et rangement assistés dans SharePoint.
+  - « À classer » : les scans déposés dans le dossier `Compte/A CLASSER` (réglage `GED_A_CLASSER`) passent en premier à l'OCR, puis reçoivent un nom « JJ.MM.AA - FOURNISSEUR - Facture n° » et le dossier du mois de la facture (`Compte/<saison>/<NN - MOIS>`, dossier existant du mois repris, sinon créé).
+  - « Noms hors règle » : fichiers d'une saison dont le nom ne commence pas par « JJ.MM.AA - » ; « Dates à vérifier » : date du nom différente de plus de 45 jours de celle de la facture (proposition du bon nom et du bon mois).
+  - Nom et dossier modifiables avant validation ; fichiers cochés appliqués d'un coup ; « (2) » ajouté si le nom existe déjà ; extension jamais changée ; relevés, factures de commissions, remises et chèques jamais renommés ; destination limitée aux dossiers suivis.
+  - Journal des opérations avec « Annuler » (ancien nom et ancien dossier). Jamais de suppression.
+- Demande le rôle « write » de l'application sur le site SharePoint (au lieu de « read ») ; sans lui, un message l'indique.
+
 ## 0.28.1
 
 - OCR : rythme adapté à l'offre gratuite F0 (20 appels par minute, envoi et lectures du résultat compris) : 4 s entre deux documents, résultat relu toutes les 4 s, une nouvelle tentative après un refus « trop de requêtes ». Environ 10 scans par passage de la tâche horaire.

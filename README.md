@@ -152,6 +152,16 @@ Mise en place, une fois (avec l'application Entra déjà déclarée pour les con
 
 Montants : lus avec `pdftotext` si le serveur l'a, sinon par une lecture simple des PDF produits par un logiciel. Les PDF scannés (images) n'ont pas de texte : ils sont proposés d'après le tiers de leur nom et leur date.
 
+### Renommage et classement (depuis 0.29.0)
+
+Financier > Justificatifs > Classement propose un nom « JJ.MM.AA - FOURNISSEUR - Facture n° » et le dossier du mois pour les scans déposés dans `Compte/A CLASSER` (à créer dans SharePoint ; autre chemin : `GED_A_CLASSER`), et un nom pour les fichiers hors règle ou mal datés. Rien n'est fait sans validation ; chaque opération est annulable.
+
+Il faut que l'application ait le rôle `write` sur le site (au lieu de `read`), avec l'Afficheur Graph connecté en administrateur :
+- `GET https://graph.microsoft.com/v1.0/sites/<id>/permissions` : noter l'`id` de la permission de l'application ;
+- `PATCH https://graph.microsoft.com/v1.0/sites/<id>/permissions/<id de la permission>` avec `{"roles":["write"]}`.
+
+L'application ne fait que renommer et déplacer (jamais de suppression), et seulement à l'intérieur des dossiers suivis (`GED_DOSSIERS`).
+
 ### OCR des scans (depuis 0.28.0)
 
 Les justificatifs scannés n'ont pas de texte : l'application peut les faire lire par Azure AI Document Intelligence (offre gratuite F0 : 500 pages par mois, 2 premières pages de chaque document, fichiers de 4 Mo au plus).

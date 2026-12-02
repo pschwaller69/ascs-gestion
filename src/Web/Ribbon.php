@@ -106,6 +106,7 @@ final class Ribbon
                 'Justificatifs' => [
                     ['Rechercher', 'search', '/justificatifs', null],
                     ['Sans justificatif', 'file', '/justificatifs/sans', null],
+                    ['Classement', 'layers', '/justificatifs/classement', null],
                 ],
                 'Résultat' => [
                     ['Par section principale', 'chart', '/resultats/sections-principales', null],

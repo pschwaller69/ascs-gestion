@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ascs\Web\Controllers;
 
 use Ascs\Domain\Banque;
+use Ascs\Ged\Classement;
 use Ascs\Ged\Index;
 use Ascs\Ged\Rapprochement;
 use Ascs\Web\App;
@@ -124,6 +125,68 @@ final class GedController
             $this->app->redirect('/justificatifs/sans', ['compte' => $_POST['compte'] ?? null, 'p' => $_POST['p'] ?? null, 'sens' => $_POST['sens'] ?? null]);
         }
         $this->app->redirect('/banque/ligne/' . $id . '#justificatifs');
+    }
+
+    /** Renommage et classement assistés : dossier à classer, noms hors règle, dates à vérifier. */
+    public function classement(array $p): string
+    {
+        $c = new Classement($this->app->pdo);
+        $vue = in_array($_GET['vue'] ?? '', ['a_classer', 'hors_regle', 'dates'], true) ? (string) $_GET['vue'] : 'a_classer';
+        $saisonDefaut = Classement::saison(date('Y-m-d'));
+        $saison = preg_match('/^\d{4}-\d{4}$/', (string) ($_GET['saison'] ?? '')) ? (string) $_GET['saison'] : $saisonDefaut;
+        $saisons = [];
+        for ($a = (int) substr($saisonDefaut, 0, 4); $a >= 2023; $a--) {
+            $saisons[] = $a . '-' . ($a + 1);
+        }
+        return $this->app->render('ged/classement', [
+            'configure' => Index::configure(), 'vue' => $vue, 'saison' => $saison, 'saisons' => $saisons,
+            'liste' => Index::configure() ? $c->propositions($vue, $saison) : [], 'journal' => $c->journal(),
+            'aClasser' => $c->dossierAClasser(),
+        ], 'Classement des justificatifs', 'financier');
+    }
+
+    public function classer(array $p): void
+    {
+        @set_time_limit(300);
+        $c = new Classement($this->app->pdo);
+        $par = (string) ($this->app->user['email'] ?? '');
+        $ok = 0;
+        $erreurs = [];
+        foreach ((array) ($_POST['f'] ?? []) as $id => $f) {
+            if (!is_array($f) || empty($f['ok'])) {
+                continue;
+            }
+            try {
+                $c->appliquer((string) $id, trim((string) ($f['nom'] ?? '')), trim((string) ($f['dossier'] ?? '')), $par);
+                $ok++;
+            } catch (\RuntimeException $e) {
+                $erreurs[] = trim((string) ($f['nom'] ?? $id)) . ' : ' . $e->getMessage();
+                if (str_contains($e->getMessage(), 'code 403')) {
+                    break; // droit d'écriture absent : inutile d'essayer les suivants
+                }
+            }
+        }
+        if ($ok) {
+            $this->app->flash('ok', $ok . ' fichier(s) renommé(s) ou rangé(s) dans SharePoint.');
+        }
+        if ($erreurs) {
+            $this->app->flash('erreur', implode(' | ', array_slice($erreurs, 0, 5)) . (count($erreurs) > 5 ? ' …' : ''));
+        }
+        if (!$ok && !$erreurs) {
+            $this->app->flash('info', 'Aucun fichier coché.');
+        }
+        $this->app->redirect('/justificatifs/classement', ['vue' => $_POST['vue'] ?? null, 'saison' => $_POST['saison'] ?? null]);
+    }
+
+    public function annulerClassement(array $p): void
+    {
+        try {
+            (new Classement($this->app->pdo))->annuler((int) $p['id'], (string) ($this->app->user['email'] ?? ''));
+            $this->app->flash('ok', 'Fichier remis à son ancien nom et dans son ancien dossier.');
+        } catch (\RuntimeException $e) {
+            $this->app->flash('erreur', $e->getMessage());
+        }
+        $this->app->redirect('/justificatifs/classement', ['vue' => $_POST['vue'] ?? null, 'saison' => $_POST['saison'] ?? null]);
     }
 
     /** Bloc « Justificatifs » de la page d'une opération : liens, propositions, recherche. @return array<string,mixed> */

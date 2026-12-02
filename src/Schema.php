@@ -439,6 +439,16 @@ final class Schema
                 'pk' => ['item_id'],
                 'index' => [['quand']],
             ],
+            // Journal des renommages et déplacements faits dans SharePoint par l'application (annulables)
+            'ged_classement' => [
+                'cols' => [
+                    'id' => 'auto', 'item_id' => 'str:64', 'ancien_nom' => 'str:255', 'ancien_parent_id' => 'str:64', 'ancien_chemin' => 'text?',
+                    'nouveau_nom' => 'str:255', 'nouveau_parent_id' => 'str:64', 'nouveau_chemin' => 'text?',
+                    'quand' => 'datetime', 'par' => 'str:150?', 'annule_le' => 'datetime?',
+                ],
+                'pk' => ['id'],
+                'index' => [['item_id'], ['quand']],
+            ],
             // Justificatif relié à une opération bancaire. Pas de clé étrangère vers compte : l'import WinDev peut retirer
             // et remettre les lignes ; cle (compte|date|montant|libellé) permet de retrouver l'opération si son id change.
             'ged_lien' => [
