@@ -152,6 +152,17 @@ Mise en place, une fois (avec l'application Entra déjà déclarée pour les con
 
 Montants : lus avec `pdftotext` si le serveur l'a, sinon par une lecture simple des PDF produits par un logiciel. Les PDF scannés (images) n'ont pas de texte : ils sont proposés d'après le tiers de leur nom et leur date.
 
+### OCR des scans (depuis 0.28.0)
+
+Les justificatifs scannés n'ont pas de texte : l'application peut les faire lire par Azure AI Document Intelligence (offre gratuite F0 : 500 pages par mois, 2 premières pages de chaque document, fichiers de 4 Mo au plus).
+
+1. Il faut un abonnement Azure dans le tenant de l'association (portal.azure.com > Abonnements). La ressource F0 est gratuite ; l'abonnement « paiement à l'utilisation » demande quand même une carte, ou une offre Azure pour associations.
+2. portal.azure.com > Créer une ressource > « Document Intelligence » (Azure AI services) : groupe de ressources au choix, région France Central (ou West Europe), nom unique (par exemple `ascs-ocr`), niveau tarifaire **Free F0**.
+3. La ressource > Clés et point de terminaison : copier le point de terminaison et la clé 1 dans `.env` : `OCR_ENDPOINT=https://ascs-ocr.cognitiveservices.azure.com` et `OCR_CLE=…`.
+4. Rien d'autre : la tâche horaire `bin/ged.php` passe 20 scans par heure à l'OCR (après la lecture du texte des PDF), jusqu'à `OCR_PAGES_MOIS` pages dans le mois (450 par défaut, marge sous les 500 gratuites), puis reprend le mois suivant. Financier > Justificatifs affiche les pages utilisées.
+
+Un scan dont l'analyse échoue est marqué « illisible » et n'est pas renvoyé (il le sera s'il est modifié dans SharePoint). Une clé refusée ou le quota atteint arrêtent le passage sans rien marquer.
+
 ## Chèques de caution (depuis 0.11.0)
 1. Saisir le chèque laissé en caution comme un règlement « Chèque », avec « caution » dans les remarques, à la date où il sera déposé en banque (1er ou 15).
 2. Accueil > Règlement > Chèques de caution : cocher « Envoyer le rappel automatiquement » (le texte et le délai, 7 jours par défaut, sont modifiables). La tâche cron `bin/envois.php` envoie les rappels chaque jour à partir de 9 h.

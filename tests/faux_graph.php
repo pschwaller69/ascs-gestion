@@ -12,6 +12,24 @@ $json = static function (int $code, array $d): void {
     header('Content-Type: application/json');
     echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 };
+// Faux Azure AI Document Intelligence : le scan porte un repère « SCAN-x » qui choisit la réponse
+if (preg_match('#^/documentintelligence/documentModels/prebuilt-invoice:analyze$#', $chemin)) {
+    if (($_SERVER['HTTP_OCP_APIM_SUBSCRIPTION_KEY'] ?? '') !== 'cle-test') {
+        $json(401, ['error' => ['code' => '401', 'message' => 'Access denied due to invalid subscription key.']]);
+        return;
+    }
+    $corps = (string) file_get_contents('php://input');
+    $x = preg_match('/SCAN-([A-Z])/', $corps, $m) ? $m[1] : 'Z';
+    http_response_code(202);
+    header('Operation-Location: ' . $base . '/documentintelligence/documentModels/prebuilt-invoice/analyzeResults/' . $x . '?api-version=2024-11-30');
+    return;
+}
+if (preg_match('#^/documentintelligence/documentModels/prebuilt-invoice/analyzeResults/([A-Z])$#', $chemin, $m)) {
+    $res = $etat['ocr'][$m[1]] ?? null;
+    $json(200, $res === null ? ['status' => 'failed', 'error' => ['message' => 'document illisible']]
+        : ['status' => 'succeeded', 'analyzeResult' => $res]);
+    return;
+}
 if (preg_match('#/oauth2/v2.0/token$#', $chemin)) {
     $json(200, ['access_token' => 'jeton-test', 'expires_in' => 3600]);
     return;

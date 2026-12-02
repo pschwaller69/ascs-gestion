@@ -3,7 +3,12 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
-## 0.27.1
+## 0.28.0
+
+- Justificatifs : OCR des scans par Azure AI Document Intelligence (modèle facture). Les PDF sans texte et les photos des dossiers suivis (hors relevés et photos de chèques) sont lus : fournisseur, date, numéro et total de la facture, montants du texte. Ils servent au rapprochement (montant, fournisseur dans le libellé, date exacte à la place du mois du dossier) et à la recherche (fournisseur, numéro).
+- Limite gratuite respectée : pages comptées par mois (`OCR_PAGES_MOIS`, 450 par défaut sur les 500 de l'offre F0), 2 pages par document, fichiers de 4 Mo au plus ; la suite reprend le mois suivant. 20 scans par passage de la tâche horaire, 5 par « Mettre à jour maintenant ».
+- Réglages `OCR_ENDPOINT`, `OCR_CLE` (voir README) ; sans eux, rien ne change.
+
 
 - Justificatifs : premier index refusé par MariaDB (taille cumulée d'un dossier de plus de 2 Go hors de la colonne) ; la taille n'est plus gardée que pour les fichiers. Une erreur de base pendant l'index est maintenant affichée dans « Dernière mise à jour » au lieu d'interrompre le passage.
 

@@ -69,6 +69,10 @@ mkdir($tmp);
 file_put_contents("$tmp/fftda.pdf", $pdf('FFTDA Facture 0000084562 Total 93,19 EUR'));
 file_put_contents("$tmp/com.pdf", $pdf('Commissions du mois : 20,81'));
 file_put_contents("$tmp/remise.pdf", $pdf('Remise de cheques total 1 520,00'));
+// Scans : PDF sans texte, repère pour le faux OCR
+$scan = static fn (string $x) => "%PDF-1.4\n% SCAN-$x\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+file_put_contents("$tmp/scanA.pdf", $scan('A'));
+file_put_contents("$tmp/scanB.pdf", $scan('B'));
 $check('lecture simple du PDF de test', in_array(93.19, PdfTexte::montants(PdfTexte::lectureSimple((string) file_get_contents("$tmp/fftda.pdf"))), true));
 
 echo "Index (faux Graph)\n";
@@ -86,13 +90,25 @@ $etat = [
          $el('f-extrait', 'Extrait de comptes Compte 07348 000211783 01 C_C Eurocompte Asso Tranquillité ASS SPORTIVE ET CULTURELLE DES au 2026-11-02.pdf', 'd-nov'),
          $el('f-photo', 'Gala.jpg', 'd-photos'),
          $el('f-chq', '2026101417345417 - M OU MME COTELLE PATRICK OU - 69140 RILLIEUX LA PAPE - CHEQUE N 0743257.jpg', 'd-cheques'),
-         $el('f-xlsx', 'Export Excel.xlsx', 'd-2627')],
+         $el('f-xlsx', 'Export Excel.xlsx', 'd-2627'),
+         $el('f-scanA', '21.11.26 - TICKET-23112026143736.pdf', 'd-nov'),
+         $el('f-scanB', 'scan_0034.pdf', 'd-nov')],
     ],
     'changements' => [
         ['id' => 'f-free', 'deleted' => ['state' => 'deleted'], 'parentReference' => ['id' => 'd-nov']],
         $el('f-free2', '03.11.26 - FREE - Facture mobile B725-019043062.pdf', 'd-nov'),
     ],
-    'contenus' => ['f-fftda' => "$tmp/fftda.pdf", 'f-com' => "$tmp/com.pdf", 'f-remise' => "$tmp/remise.pdf"],
+    'contenus' => ['f-fftda' => "$tmp/fftda.pdf", 'f-com' => "$tmp/com.pdf", 'f-remise' => "$tmp/remise.pdf", 'f-scanA' => "$tmp/scanA.pdf", 'f-scanB' => "$tmp/scanB.pdf"],
+    'ocr' => [
+        'A' => ['content' => "SAS PANIFRAIS\nTicket 4521\nTOTAL TTC 48,30 EUR", 'pages' => [['pageNumber' => 1]], 'documents' => [['fields' => [
+            'VendorName' => ['type' => 'string', 'valueString' => 'SAS PANIFRAIS', 'content' => 'SAS PANIFRAIS'],
+            'InvoiceDate' => ['type' => 'date', 'valueDate' => '2026-11-21'],
+            'InvoiceId' => ['type' => 'string', 'valueString' => '4521'],
+            'InvoiceTotal' => ['type' => 'currency', 'valueCurrency' => ['amount' => 48.3, 'currencyCode' => 'EUR']],
+        ]]]],
+        'B' => ['content' => 'Facture', 'pages' => [['pageNumber' => 1]], 'documents' => [['fields' => [
+            'InvoiceTotal' => ['type' => 'currency', 'valueCurrency' => ['amount' => 12.5, 'currencyCode' => 'EUR']]]]]],
+    ],
 ];
 file_put_contents("$tmp/etat.json", json_encode($etat));
 $port = 18000 + random_int(0, 999);
@@ -107,9 +123,10 @@ $pdo = \Ascs\Db::connect(['driver' => 'sqlite', 'sqlite_path' => "$tmp/t.sqlite"
 $cfg = \Ascs\Config::load();
 $cfg = ['m365_tenant' => 'tenant', 'm365_client_id' => 'id', 'm365_secret' => 'secret', 'm365_boite' => '', 'm365_login_url' => "http://127.0.0.1:$port",
     'm365_graph_url' => "http://127.0.0.1:$port/v1.0", 'ged_site' => 'https://ascs.sharepoint.com/sites/ASCS', 'ged_bibliotheque' => 'Documents',
-    'ged_dossiers' => 'Compte, Cheques'] + $cfg;
+    'ged_dossiers' => 'Compte, Cheques', 'ocr_endpoint' => "http://127.0.0.1:$port", 'ocr_cle' => 'cle-test', 'ocr_modele' => 'prebuilt-invoice',
+    'ocr_pages_mois' => 2, 'ocr_taille_max' => 4000000] + $cfg;
 $i = new Index($pdo, Graph::depuisConfig($cfg, false), $cfg);
-$r = $i->executer(10);
+$r = $i->executer(10, 5);
 $check('premier passage', $r['ok'], $r['resume']);
 $q = static fn (string $sql) => $pdo->query($sql)->fetchColumn();
 $check('bibliothèque « Documents » choisie', str_contains((string) \Ascs\Parametres::get($pdo, 'ged_drive'), 'drive-1'));
@@ -118,6 +135,11 @@ $check('dossiers suivis (Compte, Chèques sans accent dans le réglage), pas Pho
     && (int) $q("SELECT suivi FROM ged_element WHERE item_id = 'f-photo'") === 0 && (int) $q("SELECT suivi FROM ged_element WHERE item_id = 'd-compte'") === 0);
 $check('montants lus dans les PDF', (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-fftda'") === 93.19
     && (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-remise'") === 1520.0);
+$check('OCR : un seul scan lu (quota de 2 pages : le suivant en demanderait 2 de plus)', (int) $q("SELECT COUNT(*) FROM ged_ocr") === 1
+    && str_contains($r['resume'], 'pages OCR gratuites du mois utilisées'), $r['resume']);
+$check('OCR : fournisseur, date et total gardés', $q("SELECT fournisseur FROM ged_ocr WHERE item_id = 'f-scanA'") === 'SAS PANIFRAIS'
+    && (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-scanA' AND montant = 48.30") === 48.3);
+$check('OCR : relevés et chèques jamais envoyés', !$q("SELECT 1 FROM ged_ocr WHERE item_id IN ('f-extrait', 'f-chq')"));
 $check('deltaLink gardé', str_contains((string) \Ascs\Parametres::get($pdo, 'ged_delta'), 'token=fin'));
 
 echo "Rapprochement\n";
@@ -128,6 +150,7 @@ $ins->execute([2, '2026-11-12', -20.81, '21178301', 'COMMISSIONS ET FRAIS DIVERS
 $ins->execute([3, '2026-11-18', 1520.00, '21178301', 'REM CHQ N1234567 REF1009618008']);
 $ins->execute([4, '2026-11-05', -19.99, '21178301', 'PRLV SEPA FREE MOBILE']);
 $ins->execute([5, '2026-11-20', -55.00, '21178301', 'CARTE X1234 BOULANGERIE']);
+$ins->execute([6, '2026-11-23', -48.30, '21178301', 'CARTE X5678 21/11 PANIFRAIS RILLIEUX']);
 $rap = new Rapprochement($pdo);
 $l1 = $pdo->query('SELECT * FROM compte WHERE id = 1')->fetch();
 $p = $rap->propositions($l1);
@@ -141,11 +164,14 @@ $check('FREE : facture proposée (tiers), pas sûre sans montant', ($p[0]['doc']
 $check('extrait de comptes jamais proposé', !array_filter($p, static fn ($x) => $x['doc']['item_id'] === 'f-extrait'));
 $p = $rap->propositions($pdo->query('SELECT * FROM compte WHERE id = 5')->fetch());
 $check('boulangerie : rien de proposé (date seule ne suffit pas)', $p === []);
+$p = $rap->propositions($pdo->query('SELECT * FROM compte WHERE id = 6')->fetch());
+$check('scan lu par OCR : total et fournisseur, proposition sûre', ($p[0]['doc']['item_id'] ?? '') === 'f-scanA' && $p[0]['sur'],
+    json_encode(array_map(static fn ($x) => [$x['doc']['item_id'], $x['score'], $x['raisons']], $p), JSON_UNESCAPED_UNICODE));
 $per = ['du' => '2026-09-01', 'au' => '2027-08-31'];
 $s = $rap->sansJustificatif('21178301', $per);
-$check('5 opérations sans justificatif', count($s) === 5);
+$check('6 opérations sans justificatif', count($s) === 6);
 $n = $rap->relierSurs('21178301', $per, 'test@ascs.fr');
-$check('3 propositions sûres reliées d\'un coup', $n === 3, (string) $n);
+$check('4 propositions sûres reliées d\'un coup', $n === 4, (string) $n);
 $check('2 opérations restent sans justificatif', count($rap->sansJustificatif('21178301', $per)) === 2);
 $check('compte des justificatifs par opération', $rap->compter([1, 2, 5]) === [1 => 1, 2 => 1]);
 
@@ -153,7 +179,7 @@ echo "Changements dans SharePoint\n";
 $r = $i->executer(10);
 $check('second passage', $r['ok'], $r['resume']);
 $check('fichier supprimé retiré, nouveau fichier ajouté', !$q("SELECT 1 FROM ged_element WHERE item_id = 'f-free'") && $q("SELECT suivi FROM ged_element WHERE item_id = 'f-free2'") == 1);
-$check('lien conservé', (int) $q('SELECT COUNT(*) FROM ged_lien') === 3);
+$check('lien conservé', (int) $q('SELECT COUNT(*) FROM ged_lien') === 4);
 
 echo "Import WinDev qui renumérote une opération\n";
 $pdo->exec('UPDATE compte SET id = 101 WHERE id = 1');
@@ -164,6 +190,7 @@ $check('apprentissage : libellé déjà relié à FREE', (bool) array_filter($p,
 
 echo "Recherche\n";
 $check('par mot', count($rap->rechercher('FFTDA')) === 1);
+$check('par fournisseur lu par OCR', ($rap->rechercher('PANIFRAIS')[0]['item_id'] ?? '') === 'f-scanA');
 $check('par montant lu dans le PDF', ($rap->rechercher('', 1520.0)[0]['item_id'] ?? '') === 'f-remise');
 $check('par dates', count($rap->rechercher('', null, '2026-11-10', '2026-11-15')) === 2);
 

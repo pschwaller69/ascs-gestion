@@ -23,12 +23,14 @@ final class Index
     private const TAILLE_MAX_PDF = 10_000_000;
 
     private ?Graph $graph;
+    private ?Ocr $ocr;
     private array $cfg;
 
-    public function __construct(private readonly PDO $pdo, ?Graph $graph = null, ?array $cfg = null)
+    public function __construct(private readonly PDO $pdo, ?Graph $graph = null, ?array $cfg = null, ?Ocr $ocr = null)
     {
         $this->cfg = $cfg ?? Config::load();
         $this->graph = $graph ?? Graph::depuisConfig($this->cfg, false);
+        $this->ocr = $ocr ?? Ocr::depuisConfig($this->cfg);
     }
 
     public static function configure(?array $c = null): bool
@@ -67,11 +69,104 @@ final class Index
         ];
     }
 
+    /** @return array{actif:bool,pages_mois:int,quota:int,lus:int,erreurs:int,a_lire:int} */
+    public function etatOcr(): array
+    {
+        $q = fn (string $sql, array $a = []) => (int) (($st = $this->pdo->prepare($sql)) && $st->execute($a) ? $st->fetchColumn() : 0);
+        return [
+            'actif' => $this->ocr !== null,
+            'pages_mois' => $this->pagesDuMois(),
+            'quota' => (int) $this->cfg['ocr_pages_mois'],
+            'lus' => $q("SELECT COUNT(*) FROM ged_ocr WHERE statut = 'ok'"),
+            'erreurs' => $q("SELECT COUNT(*) FROM ged_ocr WHERE statut = 'erreur'"),
+            'a_lire' => count($this->aOcr(100000)),
+        ];
+    }
+
+    private function pagesDuMois(): int
+    {
+        $st = $this->pdo->prepare('SELECT COALESCE(SUM(pages), 0) FROM ged_ocr WHERE quand >= ?');
+        $st->execute([date('Y-m-01 00:00:00')]);
+        return (int) $st->fetchColumn();
+    }
+
+    /**
+     * Justificatifs à passer à l'OCR : scans (PDF sans montant après lecture du texte) et photos, des dossiers suivis,
+     * hors relevés et photos de chèques, pas encore analysés, sous la taille maximale ; les plus récents d'abord.
+     * @return list<array{item_id:string,nom:string,taille:?int}>
+     */
+    private function aOcr(int $max): array
+    {
+        $st = $this->pdo->prepare("SELECT e.item_id, e.nom, e.taille FROM ged_element e
+            WHERE e.suivi = 1 AND e.dossier = 0 AND (e.genre IS NULL OR e.genre NOT IN ('releve', 'cheque'))
+              AND NOT EXISTS (SELECT 1 FROM ged_ocr o WHERE o.item_id = e.item_id)
+              AND NOT EXISTS (SELECT 1 FROM ged_montant m WHERE m.item_id = e.item_id)
+              AND e.montant_nom IS NULL AND (e.taille IS NULL OR e.taille <= ?)
+              AND ((LOWER(e.nom) LIKE '%.pdf' AND e.texte_lu = 1) OR LOWER(e.nom) LIKE '%.jpg' OR LOWER(e.nom) LIKE '%.jpeg'
+                   OR LOWER(e.nom) LIKE '%.png' OR LOWER(e.nom) LIKE '%.heic')
+            ORDER BY e.date_doc DESC, e.modifie_le DESC LIMIT " . max(1, $max));
+        $st->execute([(int) $this->cfg['ocr_taille_max']]);
+        return $st->fetchAll();
+    }
+
+    /**
+     * OCR de quelques scans, dans la limite des pages gratuites du mois.
+     * @return array{lus:int,message:?string}
+     */
+    public function lireOcr(string $drive, int $max, int $secondes = 120): array
+    {
+        if ($this->ocr === null || $max <= 0) {
+            return ['lus' => 0, 'message' => null];
+        }
+        $quota = (int) $this->cfg['ocr_pages_mois'];
+        $ins = $this->pdo->prepare('INSERT INTO ged_ocr (item_id, quand, pages, statut, message, fournisseur, date_facture, numero, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $insM = $this->pdo->prepare('INSERT INTO ged_montant (item_id, montant) VALUES (?, ?)');
+        $n = 0;
+        $debut = time();
+        foreach ($this->aOcr($max) as $f) {
+            if ($this->pagesDuMois() + 2 > $quota) {
+                return ['lus' => $n, 'message' => 'pages OCR gratuites du mois utilisées (' . $quota . ')'];
+            }
+            if (time() - $debut > $secondes) {
+                break;
+            }
+            $id = (string) $f['item_id'];
+            $type = Ocr::type((string) $f['nom']);
+            $contenu = $type ? $this->graph->telecharger('/drives/' . rawurlencode($drive) . '/items/' . rawurlencode($id) . '/content', (int) $this->cfg['ocr_taille_max']) : null;
+            if ($contenu === null) {
+                $ins->execute([$id, date('Y-m-d H:i:s'), 0, 'erreur', 'fichier illisible ou trop gros', null, null, null, null]);
+                continue;
+            }
+            try {
+                $r = $this->ocr->analyser($contenu, (string) $type);
+            } catch (RuntimeException $e) {
+                if (preg_match('/code (401|403|404|429|0)\b/', $e->getMessage())) {
+                    // Problème de configuration ou de quota : on s'arrête sans marquer le fichier
+                    return ['lus' => $n, 'message' => 'OCR : ' . $e->getMessage()];
+                }
+                $ins->execute([$id, date('Y-m-d H:i:s'), 1, 'erreur', mb_substr($e->getMessage(), 0, 255), null, null, null, null]);
+                continue;
+            }
+            $this->pdo->beginTransaction();
+            $ins->execute([$id, date('Y-m-d H:i:s'), min(2, $r['pages']), 'ok', null, $r['fournisseur'], $r['date'], $r['numero'], $r['total']]);
+            $montants = PdfTexte::montants($r['texte']);
+            if ($r['total'] !== null) {
+                array_unshift($montants, $r['total']);
+            }
+            foreach (array_unique(array_map(static fn ($m) => number_format((float) $m, 2, '.', ''), $montants)) as $m) {
+                $insM->execute([$id, $m]);
+            }
+            $this->pdo->commit();
+            $n++;
+        }
+        return ['lus' => $n, 'message' => null];
+    }
+
     /**
      * Un passage : lecture des changements de la bibliothèque, puis des montants de quelques PDF.
      * @return array{ok:bool,resume:string,changes:int,textes:int}
      */
-    public function executer(int $maxTextes = 40): array
+    public function executer(int $maxTextes = 40, int $maxOcr = 0): array
     {
         if (!$this->actif()) {
             return ['ok' => false, 'resume' => 'non configuré', 'changes' => 0, 'textes' => 0];
@@ -82,10 +177,12 @@ final class Index
             $drive = $this->drive();
             $changes = $this->delta($drive);
             $textes = $this->lireTextes($drive, $maxTextes);
+            $ocr = $this->lireOcr($drive, $maxOcr);
             (new Rapprochement($this->pdo))->reattacher();
             $e = $this->etat();
             $resume = $changes . ' changement(s) lu(s), ' . $e['fichiers'] . ' justificatif(s) indexé(s)'
-                . ($textes ? ', montants lus dans ' . $textes . ' PDF' : '') . ($e['a_lire'] ? ' (' . $e['a_lire'] . ' PDF encore à lire)' : '');
+                . ($textes ? ', montants lus dans ' . $textes . ' PDF' : '') . ($e['a_lire'] ? ' (' . $e['a_lire'] . ' PDF encore à lire)' : '')
+                . ($ocr['lus'] ? ', ' . $ocr['lus'] . ' scan(s) lu(s) par OCR' : '') . ($ocr['message'] ? ' — ' . $ocr['message'] : '');
             $ok = true;
         } catch (\Throwable $ex) {
             if ($this->pdo->inTransaction()) {
@@ -173,6 +270,7 @@ final class Index
                 if (isset($it['deleted'])) {
                     $del->execute([$id]);
                     $delM->execute([$id]);
+                    $this->pdo->prepare('DELETE FROM ged_ocr WHERE item_id = ?')->execute([$id]);
                     continue;
                 }
                 $mod = isset($it['lastModifiedDateTime']) ? date('Y-m-d H:i:s', strtotime((string) $it['lastModifiedDateTime'])) : null;
@@ -182,6 +280,7 @@ final class Index
                 $lu = $a && (string) $a['modifie_le'] === (string) $mod ? (int) $a['texte_lu'] : 0;
                 if (!$lu) {
                     $delM->execute([$id]);
+                    $this->pdo->prepare('DELETE FROM ged_ocr WHERE item_id = ?')->execute([$id]);
                 }
                 $up->execute([
                     'item_id' => $id, 'parent_id' => isset($it['root']) ? null : ($it['parentReference']['id'] ?? null),
@@ -251,6 +350,7 @@ final class Index
         foreach ($orphelins as $id) {
             $this->pdo->prepare('DELETE FROM ged_element WHERE item_id = ?')->execute([$id]);
             $this->pdo->prepare('DELETE FROM ged_montant WHERE item_id = ?')->execute([$id]);
+            $this->pdo->prepare('DELETE FROM ged_ocr WHERE item_id = ?')->execute([$id]);
         }
         $this->pdo->commit();
     }

@@ -429,6 +429,16 @@ final class Schema
                 'pk' => ['item_id', 'montant'],
                 'index' => [['montant']],
             ],
+            // Lecture OCR des justificatifs scannés (Azure AI Document Intelligence) : une ligne par document analysé,
+            // pages comptées pour rester dans l'offre gratuite du mois ; statut ok / erreur (pas de nouvel essai automatique)
+            'ged_ocr' => [
+                'cols' => [
+                    'item_id' => 'str:64', 'quand' => 'datetime', 'pages' => 'int', 'statut' => 'str:10', 'message' => 'str:255?',
+                    'fournisseur' => 'str:120?', 'date_facture' => 'date?', 'numero' => 'str:60?', 'total' => 'dec:10,2?',
+                ],
+                'pk' => ['item_id'],
+                'index' => [['quand']],
+            ],
             // Justificatif relié à une opération bancaire. Pas de clé étrangère vers compte : l'import WinDev peut retirer
             // et remettre les lignes ; cle (compte|date|montant|libellé) permet de retrouver l'opération si son id change.
             'ged_lien' => [

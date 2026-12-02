@@ -130,8 +130,8 @@ final class Rapprochement
             if ($mot === '') {
                 continue;
             }
-            $w[] = "(e.chemin LIKE ? ESCAPE '!')";
-            $a[] = Input::like($mot);
+            $w[] = "(e.chemin LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM ged_ocr o WHERE o.item_id = e.item_id AND (o.fournisseur LIKE ? ESCAPE '!' OR o.numero LIKE ? ESCAPE '!')))";
+            array_push($a, Input::like($mot), Input::like($mot), Input::like($mot));
         }
         if ($montant !== null && $montant > 0) {
             $w[] = '(e.montant_nom = ? OR EXISTS (SELECT 1 FROM ged_montant m WHERE m.item_id = e.item_id AND m.montant = ?))';
@@ -146,7 +146,9 @@ final class Rapprochement
             $w[] = 'e.date_doc <= ?';
             $a[] = $au;
         }
-        $st = $this->pdo->prepare('SELECT e.*, (SELECT COUNT(*) FROM ged_lien g WHERE g.item_id = e.item_id) AS nb_liens FROM ged_element e
+        $st = $this->pdo->prepare('SELECT e.*, (SELECT COUNT(*) FROM ged_lien g WHERE g.item_id = e.item_id) AS nb_liens,
+            o.fournisseur AS ocr_fournisseur, o.date_facture AS ocr_date, o.total AS ocr_total, o.numero AS ocr_numero
+            FROM ged_element e LEFT JOIN ged_ocr o ON o.item_id = e.item_id AND o.statut = \'ok\'
             WHERE ' . implode(' AND ', $w) . ' ORDER BY e.date_doc DESC, e.nom LIMIT ' . max(1, min(500, $limite)));
         $st->execute($a);
         return $st->fetchAll();
@@ -233,7 +235,24 @@ final class Rapprochement
         foreach ($docs as $id => $e) {
             $docs[$id]['montants'] = [];
             $docs[$id]['operations'] = [];
-            $docs[$id]['mots'] = Nom::mots((string) $e['tiers'] . ' ' . (string) $e['objet']);
+            $docs[$id]['ocr'] = null;
+        }
+        foreach (array_chunk(array_keys($docs), 400) as $lot) {
+            $ph = implode(',', array_fill(0, count($lot), '?'));
+            $st = $this->pdo->prepare("SELECT item_id, fournisseur, date_facture, numero, total FROM ged_ocr WHERE statut = 'ok' AND item_id IN ($ph)");
+            $st->execute($lot);
+            foreach ($st->fetchAll() as $o) {
+                $id = (string) $o['item_id'];
+                $docs[$id]['ocr'] = $o;
+                // Date lue sur la facture : plus précise que le mois du dossier
+                if ($o['date_facture'] && ((int) $docs[$id]['date_approchee'] || !$docs[$id]['date_doc'])) {
+                    $docs[$id]['date_doc'] = $o['date_facture'];
+                    $docs[$id]['date_approchee'] = 0;
+                }
+            }
+        }
+        foreach ($docs as $id => $e) {
+            $docs[$id]['mots'] = Nom::mots((string) $e['tiers'] . ' ' . (string) $e['objet'] . ' ' . (string) ($e['ocr']['fournisseur'] ?? ''));
         }
         foreach (array_chunk(array_keys($docs), 400) as $lot) {
             $ph = implode(',', array_fill(0, count($lot), '?'));
@@ -285,7 +304,7 @@ final class Rapprochement
             $montantOk = false;
             if ($valeur > 0 && ((float) $doc['montant_nom'] === $valeur || in_array($valeur, $doc['montants'], true))) {
                 $score += 50;
-                $raisons[] = 'montant ' . number_format($valeur, 2, ',', ' ') . ' € trouvé dans le document';
+                $raisons[] = 'montant ' . number_format($valeur, 2, ',', ' ') . ' € ' . ($doc['ocr'] && (float) $doc['ocr']['total'] === $valeur ? 'total de la facture (OCR)' : 'trouvé dans le document');
                 $fort = $montantOk = true;
             }
             $tiers = (string) $doc['tiers'];
@@ -296,8 +315,10 @@ final class Rapprochement
                         $communs[] = $m;
                     }
                 }
-                if (!$communs && strlen(Nom::compact($tiers)) >= 5 && str_contains($libCompact, Nom::compact($tiers))) {
-                    $communs[] = Nom::compact($tiers);
+                foreach ([$tiers, (string) ($doc['ocr']['fournisseur'] ?? '')] as $t) {
+                    if (!$communs && strlen(Nom::compact($t)) >= 5 && str_contains($libCompact, Nom::compact($t))) {
+                        $communs[] = Nom::compact($t);
+                    }
                 }
             }
             if ($communs) {

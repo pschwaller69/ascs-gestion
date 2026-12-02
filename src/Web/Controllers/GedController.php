@@ -54,7 +54,7 @@ final class GedController
             }
         }
         return $this->app->render('ged/index', [
-            'configure' => Index::configure(), 'etat' => $i->etat(), 'derniere' => $i->derniere(), 'dossiers' => \Ascs\Config::load()['ged_dossiers'],
+            'configure' => Index::configure(), 'etat' => $i->etat(), 'ocr' => $i->etatOcr(), 'derniere' => $i->derniere(), 'dossiers' => \Ascs\Config::load()['ged_dossiers'],
             'q' => $q, 'montant' => $mt, 'du' => $du, 'au' => $au, 'cherche' => $cherche, 'resultats' => $resultats, 'operations' => $operations,
         ], 'Justificatifs', 'financier');
     }
@@ -66,7 +66,7 @@ final class GedController
             $this->app->redirect('/justificatifs');
         }
         @set_time_limit(180);
-        $r = (new Index($this->app->pdo))->executer(60);
+        $r = (new Index($this->app->pdo))->executer(60, 5);
         $this->app->flash($r['ok'] ? 'ok' : 'erreur', 'Justificatifs : ' . $r['resume'] . '.');
         $this->app->redirect('/justificatifs');
     }
