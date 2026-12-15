@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.31.5
+
+- Pièces jointes des mailings : les seuils sont affichés avant l'ajout (pièce jointe jusqu'à 500 Ko au total par mail, lien de téléchargement au-delà), avec ce qui est déjà joint et la place restante. Au choix d'un fichier, la page dit tout de suite s'il partira en pièce jointe ou en lien, et prévient si un fichier déjà joint passera alors en lien.
+
 ## 0.31.4
 
 - Nouveau règlement : même chose pour « Espèces », daté du jour quand on le choisit (sauf date tapée à la main). Le passage d'un chèque de caution en espèces, sur un règlement déjà enregistré, garde sa date.

@@ -45,16 +45,25 @@ $etat = ['brouillon' => 'Brouillon : à vérifier puis valider', 'validee' => 'V
         <?php endforeach; ?>
         </ul>
     <?php endif; ?>
+    <?php $seuil = \Ascs\Domain\PiecesMailing::SEUIL_JOINT; $reste = max(0, $seuil - $joints); ?>
+    <div class="seuils-pieces">
+        <p><strong>Pièce jointe</strong> : fichiers jusqu'à <?= e(\Ascs\Domain\PiecesMailing::taille($seuil)) ?> au total par mail (les plus petits d'abord).
+            <strong>Lien de téléchargement</strong> : au-delà, et pour tout fichier de plus de <?= e(\Ascs\Domain\PiecesMailing::taille($seuil)) ?>.</p>
+        <p>Déjà joint : <?= e(\Ascs\Domain\PiecesMailing::taille($joints)) ?> · place restante : <strong><?= e(\Ascs\Domain\PiecesMailing::taille($reste)) ?></strong>
+            — un fichier plus lourd que la place restante partira en lien.</p>
+    </div>
     <?php if ($brouillon && count($pieces) < \Ascs\Domain\PiecesMailing::NOMBRE_MAX): ?>
         <form method="post" action="<?= e(url('/mailing/' . $c['id'] . '/piece')) ?>" enctype="multipart/form-data" class="ligne-test">
             <?= csrf_field() ?>
-            <input type="file" name="piece" required accept=".pdf,.jpg,.jpeg,.png,.gif,.docx,.xlsx,.odt,.ods,application/pdf,image/*">
+            <input type="file" name="piece" required accept=".pdf,.jpg,.jpeg,.png,.gif,.docx,.xlsx,.odt,.ods,application/pdf,image/*"
+                data-seuil-piece="<?= (int) $seuil ?>" data-max-piece="<?= (int) \Ascs\Domain\PiecesMailing::TAILLE_MAX ?>"
+                data-tailles="<?= e(json_encode(array_map(static fn ($x) => ['nom' => (string) $x['nom'], 'taille' => (int) $x['taille']], $pieces), JSON_UNESCAPED_UNICODE)) ?>">
             <button type="submit" class="btn">Ajouter le fichier</button>
         </form>
+        <p class="aide" id="seuil-choix" aria-live="polite"></p>
     <?php endif; ?>
     <p class="aide">PDF, image, Word, Excel ou LibreOffice, 10 Mo au plus, <?= \Ascs\Domain\PiecesMailing::NOMBRE_MAX ?> fichiers au plus.
-        Les petits fichiers partent avec le mail tant que leur total reste sous <?= e(\Ascs\Domain\PiecesMailing::taille(\Ascs\Domain\PiecesMailing::SEUIL_JOINT)) ?> (ici <?= e(\Ascs\Domain\PiecesMailing::taille($joints)) ?>) ;
-        les autres sont remplacés par un lien de téléchargement, placé à l'endroit de {documents} dans le message, ou à la fin. Un mail léger arrive plus sûrement (moins de spam) et ménage le serveur d'envoi.</p>
+        Les liens sont placés à l'endroit de {documents} dans le message, ou à la fin ; l'aperçu ci-dessous montre le mail tel qu'il partira. Un mail léger arrive plus sûrement (moins de spam) et ménage le serveur d'envoi.</p>
 </section>
 <?php endif; ?>
 

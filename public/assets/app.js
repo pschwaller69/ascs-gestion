@@ -550,3 +550,57 @@
         }).catch(function () { /* format non lisible ici (HEIC hors Safari) : envoyé tel quel, réduit par le serveur si possible */ });
     });
 }());
+
+// Pièces jointes d'un mailing : dit avant l'ajout si le fichier choisi partira joint au mail ou en lien de téléchargement
+// (même règle que le serveur : les plus petits d'abord, tant que le total reste sous le seuil).
+(function () {
+    'use strict';
+    var champ = document.querySelector('[data-seuil-piece]');
+    var sortie = document.getElementById('seuil-choix');
+    if (!champ || !sortie) {
+        return;
+    }
+    var seuil = parseInt(champ.getAttribute('data-seuil-piece'), 10) || 0;
+    var max = parseInt(champ.getAttribute('data-max-piece'), 10) || 0;
+    var deja = [];
+    try { deja = JSON.parse(champ.getAttribute('data-tailles') || '[]'); } catch (e) { deja = []; }
+    function taille(o) {
+        return o >= 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko';
+    }
+    champ.addEventListener('change', function () {
+        var f = champ.files && champ.files[0];
+        if (!f) {
+            sortie.textContent = '';
+            return;
+        }
+        if (max && f.size > max) {
+            sortie.textContent = f.name + ' (' + taille(f.size) + ') : trop lourd, ' + taille(max) + ' au plus.';
+            return;
+        }
+        var tous = deja.map(function (x) { return { nom: x.nom, taille: x.taille, nouveau: false }; });
+        tous.push({ nom: f.name, taille: f.size, nouveau: true });
+        tous.sort(function (a, b) { return a.taille - b.taille; });
+        var total = 0;
+        var mode = '';
+        var bascules = [];
+        tous.forEach(function (x) {
+            var joint = total + x.taille <= seuil;
+            if (joint) {
+                total += x.taille;
+            }
+            if (x.nouveau) {
+                mode = joint ? 'joint' : 'lien';
+            } else if (!joint) {
+                bascules.push(x.nom);
+            }
+        });
+        var avant = deja.slice().sort(function (a, b) { return a.taille - b.taille; });
+        var t0 = 0;
+        var liensAvant = [];
+        avant.forEach(function (x) { if (t0 + x.taille <= seuil) { t0 += x.taille; } else { liensAvant.push(x.nom); } });
+        var nouveauxLiens = bascules.filter(function (n) { return liensAvant.indexOf(n) < 0; });
+        sortie.textContent = f.name + ' (' + taille(f.size) + ') partira '
+            + (mode === 'joint' ? 'en pièce jointe.' : 'en lien de téléchargement (plus lourd que la place restante).')
+            + (nouveauxLiens.length ? ' Attention : ' + nouveauxLiens.join(', ') + ' passera alors en lien.' : '');
+    });
+}());
