@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.31.4
+
+- Nouveau règlement : même chose pour « Espèces », daté du jour quand on le choisit (sauf date tapée à la main). Le passage d'un chèque de caution en espèces, sur un règlement déjà enregistré, garde sa date.
+
 ## 0.31.3
 
 - Nouveau règlement : choisir « CB » met la date du jour, même si une autre date était proposée (suite d'une série de chèques, bouton « Prochain 1er / 15 », date d'encaissement d'une aide). Une date tapée à la main n'est jamais remplacée. Sans effet sur un règlement déjà enregistré.

@@ -10,8 +10,11 @@ final class Reglements
     public const PAR_PAGE = 50;
     /** Moyens de paiement qui se posent en banque à une date convenue (le 1er ou le 15). */
     public const MODE_CHEQUE = 1;
+    public const MODE_ESPECES = 2;
     /** Carte bancaire (terminal Zettle) : payée sur place, datée du jour à la saisie. */
     public const MODE_CB = 10;
+    /** Moyens payés sur place : un nouveau règlement est daté du jour quand on les choisit. */
+    public const MODES_DU_JOUR = [self::MODE_ESPECES, self::MODE_CB];
 
     public function __construct(private readonly PDO $pdo)
     {
