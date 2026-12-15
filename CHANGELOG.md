@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.31.3
+
+- Nouveau règlement : choisir « CB » met la date du jour, même si une autre date était proposée (suite d'une série de chèques, bouton « Prochain 1er / 15 », date d'encaissement d'une aide). Une date tapée à la main n'est jamais remplacée. Sans effet sur un règlement déjà enregistré.
+
 ## 0.31.2
 
 - « Envoyer leur lien aux animateurs » : plus rien pour les sections vides (aucun inscrit de la saison) ni pour les sections arrêtées. Un animateur qui n'a que des cours vides ne reçoit pas de mail ; dans le mail des autres, seuls les cours avec des inscrits sont listés.

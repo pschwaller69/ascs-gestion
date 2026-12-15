@@ -239,9 +239,18 @@
             montant.select();
         });
     });
+    // Date tapée à la main : jamais remplacée (les boutons « Prochain 1er / 15 » ne comptent pas comme une saisie)
+    var dateManuelle = false;
+    if (date) { date.addEventListener('input', function () { dateManuelle = true; }); }
     var initial = montant.value;
     mode.addEventListener('change', function () {
         var o = mode.selectedOptions[0];
+        // CB : payée sur place, donc datée du jour (même après une date de pose de chèque ou d'aide proposée)
+        if (o && date && o.hasAttribute('data-date-jour') && !dateManuelle) {
+            var a = new Date(), mm = a.getMonth() + 1, jj = a.getDate();
+            date.value = a.getFullYear() + '-' + (mm < 10 ? '0' : '') + mm + '-' + (jj < 10 ? '0' : '') + jj;
+            dateAuto = date.value;
+        }
         if (!o || !o.hasAttribute('data-montant')) { return; }
         if (auto.montant === null) { auto.montant = initial; }
         appliquer(o.getAttribute('data-montant'), o.getAttribute('data-reference') || '');

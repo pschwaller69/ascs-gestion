@@ -22,7 +22,7 @@
             <label for="f_mode_reglement_id">Moyen de paiement <span class="oblig" title="obligatoire">*</span></label>
             <select id="f_mode_reglement_id" name="mode_reglement_id" required data-mode-cheque="<?= (int) $modeCheque ?>"<?= isset($err['mode_reglement_id']) ? ' aria-invalid="true" aria-describedby="f_mode-err"' : '' ?>>
                 <option value="">Choisir…</option>
-                <?php foreach ($modes as $m): $def = $edition ? null : ($parMode[(int) $m['id']] ?? null); ?><option value="<?= (int) $m['id'] ?>"<?= $def ? ' data-montant="' . e(number_format($def['montant'], 2, ',', '')) . '" data-reference="' . e($def['reference']) . '" data-date="' . e($def['date']) . '"' : '' ?><?= attr((string) $d['mode_reglement_id'] === (string) $m['id'], 'selected') ?>><?= e($m['libelle']) ?></option><?php endforeach; ?>
+                <?php foreach ($modes as $m): $def = $edition ? null : ($parMode[(int) $m['id']] ?? null); $jour = !$edition && (int) $m['id'] === \Ascs\Domain\Reglements::MODE_CB; ?><option value="<?= (int) $m['id'] ?>"<?= $def ? ' data-montant="' . e(number_format($def['montant'], 2, ',', '')) . '" data-reference="' . e($def['reference']) . '" data-date="' . e($def['date']) . '"' : '' ?><?= $jour ? ' data-date-jour="' . e(date('Y-m-d')) . '"' : '' ?><?= attr((string) $d['mode_reglement_id'] === (string) $m['id'], 'selected') ?>><?= e($m['libelle']) ?></option><?php endforeach; ?>
             </select>
             <?php if (isset($err['mode_reglement_id'])): ?><p class="msg-erreur" id="f_mode-err"><?= e($err['mode_reglement_id']) ?></p><?php endif; ?>
         </div>
