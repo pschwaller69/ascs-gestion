@@ -373,6 +373,16 @@ final class Schema
                 'pk' => ['id'],
                 'index' => [['campagne_id', 'statut']],
             ],
+            // Pièces jointes des mailings : fichier dans storage/mailing/<campagne>/, jeton du lien de téléchargement
+            'campagne_piece' => [
+                'cols' => [
+                    'id' => 'auto', 'campagne_id' => 'int', 'nom' => 'str:255', 'type' => 'str:120', 'taille' => 'int',
+                    'fichier' => 'str:64', 'jeton' => 'str:32', 'ajoute_le' => 'datetime', 'telechargements' => 'int',
+                ],
+                'pk' => ['id'],
+                'unique' => [['jeton']],
+                'index' => [['campagne_id']],
+            ],
             // Retours des mailings : messages relevés dans la boîte des mailings (avis de non-remise, désinscriptions par mail, réponses)
             'mail_retour' => [
                 'cols' => [

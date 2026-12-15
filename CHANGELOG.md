@@ -3,6 +3,17 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.31.0
+
+- Mailings : pièces jointes (demande de Patrick du 15/12/2026), sur la page du brouillon, 5 fichiers au plus (PDF, image, Word, Excel, LibreOffice ; 10 Mo chacun ; type vérifié dans le contenu du fichier).
+  - Mode mixte : les plus petits fichiers partent en pièce jointe tant que leur total reste sous 500 Ko ; les autres sont remplacés par un lien de téléchargement (`/document/<jeton>`, sur le sous-domaine des adhérents s'il est réglé), placé à l'endroit de `{documents}` dans le message, sinon à la fin (avant le pied de désinscription).
+  - La page de l'envoi indique pour chaque fichier « jointe au mail » ou « lien de téléchargement », puis le nombre de téléchargements après l'envoi. Fichiers figés une fois l'envoi validé ; effacés avec le brouillon.
+  - Les mails de test reçoivent les mêmes pièces jointes et liens.
+  - Noms de pièces jointes avec accents : nom exact transmis (RFC 2231), nom sans accent pour les anciennes messageries.
+- Nouvelles variables `{prenom_parent}` et `{nom_parent}` (fiche sans parent, adulte : prénom et nom de l'adhérent). `{prenom}` et `{nom}` restent ceux de l'adhérent (l'enfant pour un mineur).
+- Nouvelle table `campagne_piece` (créée par la mise à jour automatique de la base). Fichiers dans `storage/mailing/<campagne>/`.
+- Test `tests/mailing.php` (21 contrôles).
+
 ## 0.30.1
 
 - Ventilation rapide : les mots collés par un tiret ou une apostrophe dans le libellé de la banque (« FFTDA-LICENCE », « ASSIST'CLIC ») sont reconnus pour proposer le bon bouton en premier.

@@ -1,5 +1,6 @@
 <?php use Ascs\Domain\Mailing; use Ascs\Mail\Sms;
-/** @var array $c @var array $dest @var array $sectionsNoms @var string $apercu @var array $reglages @var bool $smsPret @var array $retours */
+/** @var array $c @var array $dest @var array $sectionsNoms @var string $apercu @var array $reglages @var bool $smsPret @var array $retours @var array $pieces */
+$retraitSms = ['{prenom}' => '', '{nom}' => '', '{prenom_parent}' => '', '{nom_parent}' => '', '{lien_reinscription}' => '', '{documents}' => ''];
 $important = Mailing::important((string) $c['cible']);
 $sms = $c['canal'] === 'sms';
 $brouillon = $c['statut'] === 'brouillon';
@@ -23,10 +24,38 @@ $etat = ['brouillon' => 'Brouillon : à vérifier puis valider', 'validee' => 'V
 <form class="fiche" method="post" action="<?= e(url('/mailing/' . $c['id'] . '/modifier')) ?>">
     <?= csrf_field() ?>
     <?php if (!$sms): ?><?= champ('Objet', 'objet', $c['objet'], ['required' => true, 'maxlength' => 200]) ?><?php endif; ?>
-    <?= champ('Message', 'texte', $c['texte'], ['type' => 'textarea', 'rows' => $sms ? 4 : 10, 'required' => true, 'hint' => '{prenom} et {nom} sont remplacés pour chaque destinataire ; {lien_reinscription} par son lien de réinscription personnel (formulaire déjà rempli ; un lien par enfant quand la famille partage l\'adresse).' . ($sms ? '' : ($important ? ' Le rappel de la section est ajouté en bas.' : ' Le lien de désinscription est ajouté en bas.'))]) ?>
+    <?= champ('Message', 'texte', $c['texte'], ['type' => 'textarea', 'rows' => $sms ? 4 : 10, 'required' => true, 'hint' => Mailing::aideVariables((string) $c['canal']) . ($sms ? '' : ($important ? ' Le rappel de la section est ajouté en bas.' : ' Le lien de désinscription est ajouté en bas.'))]) ?>
     <?php if ($sms): ?><p class="aide" id="compteur-sms" aria-live="polite"></p><?php endif; ?>
     <button type="submit" class="btn">Enregistrer le message</button>
 </form>
+<?php endif; ?>
+
+<?php if (!$sms && ($brouillon || $pieces)): $joints = array_sum(array_map(static fn ($x) => $x['mode'] === 'joint' ? (int) $x['taille'] : 0, $pieces)); ?>
+<section class="fiche" id="pieces">
+    <h2>Pièces jointes <small class="aide"><?= count($pieces) ?></small></h2>
+    <?php if ($pieces): ?>
+        <ul class="liste-simple">
+        <?php foreach ($pieces as $x): ?>
+            <li><a href="<?= e(url('/document/' . $x['jeton'])) ?>?bureau=1" target="_blank" rel="noopener"><?= e($x['nom']) ?></a> · <?= e(\Ascs\Domain\PiecesMailing::taille((int) $x['taille'])) ?> ·
+                <?= $x['mode'] === 'joint' ? '<span class="pastille pastille-ok">jointe au mail</span>' : '<span class="pastille pastille-reste">lien de téléchargement</span>' ?>
+                <?= !$brouillon && $x['mode'] === 'lien' ? ' · <small class="aide">' . (int) $x['telechargements'] . ' téléchargement(s)</small>' : '' ?>
+                <?php if ($brouillon): ?>
+                    <form method="post" action="<?= e(url('/mailing/' . $c['id'] . '/piece/' . $x['id'] . '/retirer')) ?>" class="en-ligne"><?= csrf_field() ?><button class="btn btn-petit" type="submit">Retirer</button></form>
+                <?php endif; ?></li>
+        <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+    <?php if ($brouillon && count($pieces) < \Ascs\Domain\PiecesMailing::NOMBRE_MAX): ?>
+        <form method="post" action="<?= e(url('/mailing/' . $c['id'] . '/piece')) ?>" enctype="multipart/form-data" class="ligne-test">
+            <?= csrf_field() ?>
+            <input type="file" name="piece" required accept=".pdf,.jpg,.jpeg,.png,.gif,.docx,.xlsx,.odt,.ods,application/pdf,image/*">
+            <button type="submit" class="btn">Ajouter le fichier</button>
+        </form>
+    <?php endif; ?>
+    <p class="aide">PDF, image, Word, Excel ou LibreOffice, 10 Mo au plus, <?= \Ascs\Domain\PiecesMailing::NOMBRE_MAX ?> fichiers au plus.
+        Les petits fichiers partent avec le mail tant que leur total reste sous <?= e(\Ascs\Domain\PiecesMailing::taille(\Ascs\Domain\PiecesMailing::SEUIL_JOINT)) ?> (ici <?= e(\Ascs\Domain\PiecesMailing::taille($joints)) ?>) ;
+        les autres sont remplacés par un lien de téléchargement, placé à l'endroit de {documents} dans le message, ou à la fin. Un mail léger arrive plus sûrement (moins de spam) et ménage le serveur d'envoi.</p>
+</section>
 <?php endif; ?>
 
 <section class="fiche">
@@ -72,13 +101,13 @@ $etat = ['brouillon' => 'Brouillon : à vérifier puis valider', 'validee' => 'V
         <form method="post" action="<?= e(url('/mailing/' . $c['id'] . '/marquer')) ?>" class="paquet-sms">
             <?= csrf_field() ?>
             <?php foreach ($paquet as $d): ?><input type="hidden" name="ids[]" value="<?= (int) $d['id'] ?>"><?php endforeach; ?>
-            <a class="btn btn-principal" data-sms-numeros="<?= e(implode(',', $nums)) ?>" data-sms-texte="<?= e((string) $c['texte']) ?>" href="sms:<?= e(implode(',', $nums)) ?>?body=<?= e(rawurlencode(str_replace(" ,", ",", strtr((string) $c['texte'], ['{prenom}' => '', '{nom}' => '', '{lien_reinscription}' => ''])))) ?>">Ouvrir Messages (<?= $k * 10 + 1 ?> à <?= $k * 10 + count($paquet) ?>)</a>
+            <a class="btn btn-principal" data-sms-numeros="<?= e(implode(',', $nums)) ?>" data-sms-texte="<?= e((string) $c['texte']) ?>" href="sms:<?= e(implode(',', $nums)) ?>?body=<?= e(rawurlencode(str_replace(" ,", ",", strtr((string) $c['texte'], $retraitSms)))) ?>">Ouvrir Messages (<?= $k * 10 + 1 ?> à <?= $k * 10 + count($paquet) ?>)</a>
             <button type="submit" class="btn">Paquet envoyé</button>
             <small class="aide"><?= e(implode(', ', array_map(static fn ($d) => trim($d['prenom'] . ' ' . $d['nom']), $paquet))) ?></small>
         </form>
     <?php endforeach; ?>
-    <?php if (str_contains((string) $c['texte'], '{prenom}') || str_contains((string) $c['texte'], '{nom}') || str_contains((string) $c['texte'], '{lien_reinscription}')): ?>
-        <p class="aide">Envoi par paquet : un même texte pour tous, {prenom}, {nom} et {lien_reinscription} sont retirés. Pour un texte personnalisé, utilisez l'envoi un par un ci-dessous.</p>
+    <?php if (strtr((string) $c['texte'], $retraitSms) !== (string) $c['texte']): ?>
+        <p class="aide">Envoi par paquet : un même texte pour tous, les variables ({prenom}, {nom}, {prenom_parent}…) sont retirées. Pour un texte personnalisé, utilisez l'envoi un par un ci-dessous.</p>
     <?php endif; ?>
 </section>
 <?php endif; ?>

@@ -86,9 +86,12 @@ final class Envoi
             $corps = "--$limite\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
                 . chunk_split(base64_encode(str_replace("\n", "\r\n", str_replace("\r\n", "\n", $texte))));
             foreach ($pieces as $p) {
-                $nom = preg_replace('/[^A-Za-z0-9._-]+/', '-', $p['nom']);
+                // Nom en ASCII (accents retirés) pour les vieux logiciels, et nom exact en UTF-8 (RFC 2231) pour les autres
+                $ascii = (string) (@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string) $p['nom']) ?: $p['nom']);
+                $nom = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $ascii), '-') ?: 'document';
+                $utf8 = $nom !== $p['nom'] ? "; filename*=UTF-8''" . rawurlencode((string) $p['nom']) : '';
                 $corps .= "--$limite\r\nContent-Type: {$p['type']}; name=\"$nom\"\r\nContent-Transfer-Encoding: base64\r\n"
-                    . "Content-Disposition: attachment; filename=\"$nom\"\r\n\r\n" . chunk_split(base64_encode($p['contenu']));
+                    . "Content-Disposition: attachment; filename=\"$nom\"$utf8\r\n\r\n" . chunk_split(base64_encode($p['contenu']));
             }
             $corps .= "--$limite--\r\n";
             $erreur = $this->transmettre($a, self::entete($objet), $corps, $entetes, $expediteur);

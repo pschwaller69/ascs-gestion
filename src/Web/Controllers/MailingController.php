@@ -5,6 +5,7 @@ namespace Ascs\Web\Controllers;
 
 use Ascs\Documents\Reglages;
 use Ascs\Domain\Mailing;
+use Ascs\Domain\PiecesMailing;
 use Ascs\Domain\Marques;
 use Ascs\Domain\VerifMails;
 use Ascs\Mail\Sms;
@@ -170,6 +171,9 @@ final class MailingController
                 break;
             }
         }
+        $pieces = $c['canal'] === 'mail' ? (new PiecesMailing($this->app->pdo))->liste((int) $c['id']) : [];
+        $liens = array_values(array_map(static fn ($x) => ['nom' => (string) $x['nom'], 'taille' => (int) $x['taille'], 'url' => (string) $x['url']],
+            array_filter($pieces, static fn ($x) => $x['mode'] === 'lien')));
         $sec = json_decode((string) $c['sections'], true) ?: [];
         $noms = [];
         if ($sec) {
@@ -177,8 +181,8 @@ final class MailingController
             $noms = $st->fetchAll(\PDO::FETCH_COLUMN);
         }
         return $this->app->render('mailing/fiche', [
-            'c' => $c, 'dest' => $dest, 'sectionsNoms' => $noms,
-            'apercu' => $premier ? Mailing::personnaliser((string) $c['texte'], $premier, (string) $c['canal'], $this->m->sectionImportante($c)) : (string) $c['texte'],
+            'c' => $c, 'dest' => $dest, 'sectionsNoms' => $noms, 'pieces' => $pieces,
+            'apercu' => $premier ? Mailing::personnaliser((string) $c['texte'], $premier, (string) $c['canal'], $this->m->sectionImportante($c), $liens) : (string) $c['texte'],
             'retours' => (new \Ascs\Mail\Retours($this->app->pdo))->deCampagne((int) $c['id']),
             'reglages' => (new Reglages($this->app->pdo))->tous(), 'smsPret' => Sms::depuisConfig() !== null,
             'test' => implode(', ', $this->m->destinatairesTest((string) $c['canal'])), 'liensTest' => $this->lienTests(),
@@ -204,6 +208,51 @@ final class MailingController
     {
         $this->m->basculer((int) $p['id'], (int) $p['dest']);
         $this->app->redirect('/mailing/' . (int) $p['id'] . '#d' . (int) $p['dest']);
+    }
+
+    /** Pièce jointe ajoutée à un brouillon (formulaire de la page de l'envoi). */
+    public function ajouterPiece(array $p): void
+    {
+        $c = $this->campagne($p);
+        if (empty($_FILES['piece']) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $e = 'Fichier trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus).';
+        } else {
+            $e = (new PiecesMailing($this->app->pdo))->ajouter((int) $c['id'], (array) ($_FILES['piece'] ?? []));
+        }
+        $this->app->flash($e ? 'erreur' : 'ok', $e ?? 'Fichier ajouté.');
+        $this->app->redirect('/mailing/' . $c['id'] . '#pieces');
+    }
+
+    public function retirerPiece(array $p): void
+    {
+        $c = $this->campagne($p);
+        $ok = (new PiecesMailing($this->app->pdo))->retirer((int) $c['id'], (int) $p['piece']);
+        $this->app->flash($ok ? 'ok' : 'erreur', $ok ? 'Fichier retiré.' : 'Fichier introuvable, ou envoi déjà validé.');
+        $this->app->redirect('/mailing/' . $c['id'] . '#pieces');
+    }
+
+    /** Téléchargement d'une pièce de mailing (lien du mail). ?bureau=1 : vu depuis la page de l'envoi, non compté. */
+    public function document(array $p): string
+    {
+        header('X-Robots-Tag: noindex, nofollow');
+        $r = (new PiecesMailing($this->app->pdo))->parJeton((string) $p['jeton'], !isset($_GET['bureau']));
+        if ($r === null) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            return 'Document introuvable.';
+        }
+        [$piece, $f] = $r;
+        $nom = (string) $piece['nom'];
+        $type = (string) $piece['type'];
+        // PDF et images s'ouvrent dans le navigateur ; les fichiers Office se téléchargent
+        $ouvrir = $type === 'application/pdf' || str_starts_with($type, 'image/');
+        header('Content-Type: ' . $type);
+        header('Content-Length: ' . filesize($f));
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+        header('Cache-Control: private, max-age=3600');
+        header('Content-Disposition: ' . ($ouvrir ? 'inline' : 'attachment') . '; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $nom) . '"; filename*=UTF-8\'\'' . rawurlencode($nom));
+        return (string) file_get_contents($f);
     }
 
     public function valider(array $p): void

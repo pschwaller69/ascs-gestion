@@ -155,6 +155,8 @@ $router->get('/paiement/{jeton}/erreur', [PaiementController::class, 'erreur'], 
 $router->post('/helloasso/paiement-en-ligne', [HelloAssoController::class, 'paiementEnLigne']);
 $router->get('/presence/{jeton}', [PresenceController::class, 'liste'], true);
 $router->get('/desinscription/{jeton}', [MailingController::class, 'desinscription'], true);
+// Pièce d'un mailing trop lourde pour être jointe : lien de téléchargement dans le mail (jeton aléatoire)
+$router->get('/document/{jeton}', [MailingController::class, 'document'], true);
 // Sans jeton CSRF : la désinscription en un clic (en-tête List-Unsubscribe-Post) est un POST direct de la messagerie ; le jeton du lien suffit.
 $router->post('/desinscription/{jeton}', [MailingController::class, 'desinscrire'], true, false);
 $router->get('/mailing', [MailingController::class, 'index']);
@@ -199,6 +201,8 @@ $router->post('/mailing/{id}/test', [MailingController::class, 'test']);
 $router->post('/mailing/{id}/marquer', [MailingController::class, 'marquer']);
 $router->post('/mailing/{id}/supprimer', [MailingController::class, 'supprimer']);
 $router->post('/mailing/{id}/destinataire/{dest}', [MailingController::class, 'destinataire']);
+$router->post('/mailing/{id}/piece', [MailingController::class, 'ajouterPiece']);
+$router->post('/mailing/{id}/piece/{piece}/retirer', [MailingController::class, 'retirerPiece']);
 $router->get('/mails/verification', [MailingController::class, 'verification']);
 $router->post('/mails/verification/{id}', [MailingController::class, 'verificationAction']);
 $router->get('/contacts/outlook', [MailingController::class, 'outlook']);

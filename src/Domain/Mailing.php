@@ -207,10 +207,13 @@ final class Mailing
         return array_values(array_filter(array_map(fn ($i) => $this->campagne((int) $i), $ids)));
     }
 
+    /** Destinataire d'une campagne avec le nom du parent, lu sur la fiche (pour {prenom_parent} et {nom_parent}). */
+    private const SELECT_DEST = 'SELECT d.*, a.prenom_parent, a.nom_parent FROM campagne_destinataire d LEFT JOIN adherent a ON a.id = d.adherent_id';
+
     /** @return list<array<string,mixed>> */
     public function destinatairesCampagne(int $id): array
     {
-        $st = $this->pdo->prepare('SELECT * FROM campagne_destinataire WHERE campagne_id = ? ORDER BY nom, prenom');
+        $st = $this->pdo->prepare(self::SELECT_DEST . ' WHERE d.campagne_id = ? ORDER BY d.nom, d.prenom');
         $st->execute([$id]);
         return $st->fetchAll();
     }
@@ -239,18 +242,65 @@ final class Mailing
         if (!$c || $c['statut'] !== 'brouillon') {
             return false;
         }
+        (new PiecesMailing($this->pdo))->toutRetirer($id);
         $this->pdo->prepare('DELETE FROM campagne_destinataire WHERE campagne_id = ?')->execute([$id]);
         $this->pdo->prepare('DELETE FROM campagne WHERE id = ?')->execute([$id]);
         return true;
     }
 
-    /**
-     * Texte personnalisé : {prenom}, {nom} et {lien_reinscription} remplacés. Pour un mail d'information, lien de désinscription ajouté ;
-     * pour un message important de section ($section = nom de la section), simple rappel de la raison de l'envoi.
-     */
-    public static function personnaliser(string $texte, array $d, string $canal, ?string $section = null): string
+    /** Variables d'un message, avec leur explication (aide des formulaires). */
+    public const VARIABLES = [
+        '{prenom}' => 'prénom de l\'adhérent (l\'enfant pour un mineur)',
+        '{nom}' => 'nom de l\'adhérent',
+        '{prenom_parent}' => 'prénom du parent (celui de l\'adhérent si la fiche n\'a pas de parent)',
+        '{nom_parent}' => 'nom du parent (même règle)',
+        '{lien_reinscription}' => 'lien de réinscription personnel (formulaire déjà rempli ; un lien par enfant quand la famille partage l\'adresse)',
+    ];
+
+    /** Texte d'aide des variables, pour le formulaire du message. */
+    public static function aideVariables(string $canal): string
     {
-        $t = strtr($texte, ['{prenom}' => (string) $d['prenom'], '{nom}' => (string) $d['nom']]);
+        $l = [];
+        foreach (self::VARIABLES as $v => $sens) {
+            $l[] = $v . ' : ' . $sens;
+        }
+        if ($canal === 'mail') {
+            $l[] = '{documents} : liens des pièces jointes trop lourdes pour partir avec le mail (sinon ajoutés à la fin)';
+        }
+        return 'Remplacés pour chaque destinataire — ' . implode(' ; ', $l) . '.';
+    }
+
+    /** Valeurs des variables de nom pour un destinataire : sans parent sur la fiche (adulte), celles de l'adhérent. @return array<string,string> */
+    public static function valeursNoms(array $d): array
+    {
+        $prenom = trim((string) ($d['prenom'] ?? ''));
+        $nom = trim((string) ($d['nom'] ?? ''));
+        $pp = trim((string) ($d['prenom_parent'] ?? ''));
+        $np = trim((string) ($d['nom_parent'] ?? ''));
+        return [
+            '{prenom_parent}' => $pp !== '' ? $pp : $prenom,
+            '{nom_parent}' => $np !== '' ? $np : $nom,
+            '{prenom}' => $prenom,
+            '{nom}' => $nom,
+        ];
+    }
+
+    /**
+     * Texte personnalisé : {prenom}, {nom}, {prenom_parent}, {nom_parent} et {lien_reinscription} remplacés ;
+     * {documents} (ou la fin du texte) reçoit les liens des fichiers trop lourds pour être joints.
+     * Pour un mail d'information, lien de désinscription ajouté ;
+     * pour un message important de section ($section = nom de la section), simple rappel de la raison de l'envoi.
+     * @param list<array{nom:string,taille:int,url:string}> $liens
+     */
+    public static function personnaliser(string $texte, array $d, string $canal, ?string $section = null, array $liens = []): string
+    {
+        $t = strtr($texte, self::valeursNoms($d));
+        if ($canal === 'mail') {
+            $bloc = PiecesMailing::texteLiens($liens);
+            $t = str_contains($t, '{documents}') ? str_replace('{documents}', $bloc, $t) : ($bloc !== '' ? rtrim($t) . "\n\n" . $bloc : $t);
+        } else {
+            $t = str_replace('{documents}', '', $t);
+        }
         if (str_contains($t, '{lien_reinscription}')) {
             // Lien de réinscription personnel (par mail : un lien par membre de la famille qui partage l'adresse)
             $ri = new Reinscription(\Ascs\Db::connect());
@@ -327,8 +377,9 @@ final class Mailing
             }
             $lot = $c['canal'] === 'sms' ? self::LOT_SMS : self::LOT_MAIL;
             $section = $this->sectionImportante($c);
-            $st = $this->pdo->prepare("SELECT * FROM campagne_destinataire WHERE campagne_id = ? AND statut = 'a_envoyer' ORDER BY id LIMIT $lot");
+            $st = $this->pdo->prepare(self::SELECT_DEST . " WHERE d.campagne_id = ? AND d.statut = 'a_envoyer' ORDER BY d.id LIMIT $lot");
             $st->execute([$c['id']]);
+            $pj = $c['canal'] === 'mail' ? (new PiecesMailing($this->pdo))->pourEnvoi((int) $c['id']) : ['jointes' => [], 'liens' => []];
             $this->pdo->prepare("UPDATE campagne SET statut = 'en_cours' WHERE id = ?")->execute([$c['id']]);
             $prendre = $this->pdo->prepare("UPDATE campagne_destinataire SET statut = 'en_envoi' WHERE id = ? AND statut = 'a_envoyer'");
             // Refus relus au moment de l'envoi : une personne désinscrite après la préparation du brouillon ne reçoit rien.
@@ -345,10 +396,10 @@ final class Mailing
                 if ($prendre->rowCount() !== 1) {
                     continue;
                 }
-                $texte = self::personnaliser((string) $c['texte'], $d, (string) $c['canal'], $section);
+                $texte = self::personnaliser((string) $c['texte'], $d, (string) $c['canal'], $section, $pj['liens']);
                 $erreur = $c['canal'] === 'sms'
                     ? ($sms ? $sms->envoyer((string) $d['adresse'], $texte) : 'Passerelle SMS non configurée.')
-                    : $envoi->envoyer($reg['expediteur'], $reg['association'] ?: 'ASCS', (string) $d['adresse'], (string) $c['objet'], $texte, [], null, 'mailing ' . $c['id'], self::entetes($c, $d));
+                    : $envoi->envoyer($reg['expediteur'], $reg['association'] ?: 'ASCS', (string) $d['adresse'], (string) $c['objet'], $texte, $pj['jointes'], null, 'mailing ' . $c['id'], self::entetes($c, $d));
                 $this->pdo->prepare('UPDATE campagne_destinataire SET statut = ?, erreur = ?, envoye_le = ? WHERE id = ?')
                     ->execute([$erreur ? 'echec' : 'envoye', $erreur, date('Y-m-d H:i:s'), $d['id']]);
                 $erreur ? $r['echecs']++ : $r['envoyes']++;
@@ -418,10 +469,11 @@ final class Mailing
         }
         $cibles = array_slice(array_keys($cibles), 0, 5);
         Parametres::set($this->pdo, $canal === 'sms' ? 'test_tels' : 'test_mails', implode(', ', $cibles));
-        $st = $this->pdo->prepare("SELECT * FROM campagne_destinataire WHERE campagne_id = ? AND statut <> 'retire' ORDER BY nom, prenom LIMIT 1");
+        $st = $this->pdo->prepare(self::SELECT_DEST . " WHERE d.campagne_id = ? AND d.statut <> 'retire' ORDER BY d.nom, d.prenom LIMIT 1");
         $st->execute([$campagneId]);
-        $modele = $st->fetch() ?: ['prenom' => 'Prénom', 'nom' => 'NOM', 'adherent_id' => 0];
-        $texte = self::personnaliser((string) $c['texte'], $modele, $canal, $this->sectionImportante($c));
+        $modele = $st->fetch() ?: ['prenom' => 'Prénom', 'nom' => 'NOM', 'prenom_parent' => 'Prénom du parent', 'nom_parent' => 'NOM DU PARENT', 'adherent_id' => 0];
+        $pj = $canal === 'mail' ? (new PiecesMailing($this->pdo))->pourEnvoi($campagneId) : ['jointes' => [], 'liens' => []];
+        $texte = self::personnaliser((string) $c['texte'], $modele, $canal, $this->sectionImportante($c), $pj['liens']);
         if ($canal === 'sms') {
             $sms = Sms::depuisConfig();
             foreach ($cibles as $num) {
@@ -438,7 +490,7 @@ final class Mailing
         $reg = (new Reglages($this->pdo))->tous();
         $envoi = new Envoi($this->pdo, 'mailing');
         foreach ($cibles as $a) {
-            $e = $envoi->envoyer($reg['expediteur'], $reg['association'] ?: 'ASCS', $a, '[TEST] ' . $c['objet'], $texte, [], null, 'test mailing ' . $campagneId . ' (' . $par . ')',
+            $e = $envoi->envoyer($reg['expediteur'], $reg['association'] ?: 'ASCS', $a, '[TEST] ' . $c['objet'], $texte, $pj['jointes'], null, 'test mailing ' . $campagneId . ' (' . $par . ')',
                 self::entetes($c, array_merge($modele, ['id' => 0])));
             $e ? $r['erreurs'][] = $a . ' : ' . $e : $r['envoyes'][] = $a;
         }
