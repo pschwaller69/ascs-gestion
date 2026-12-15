@@ -3,6 +3,11 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.31.2
+
+- « Envoyer leur lien aux animateurs » : plus rien pour les sections vides (aucun inscrit de la saison) ni pour les sections arrêtées. Un animateur qui n'a que des cours vides ne reçoit pas de mail ; dans le mail des autres, seuls les cours avec des inscrits sont listés.
+- Sections arrêtées retirées des listes des animateurs (page des animateurs, lien personnel).
+
 ## 0.31.1
 
 - Mailings : un nouveau mail et le modèle WhatsApp commencent par « Bonjour {prenom_parent}, » (on écrit en général aux parents ; pour un adulte sans parent sur sa fiche, c'est son propre prénom). {prenom_parent} et {nom_parent} passent en tête de l'aide des variables.

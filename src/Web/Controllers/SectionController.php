@@ -94,7 +94,8 @@ final class SectionController
     {
         $ok = 0;
         $ko = [];
-        foreach ((new \Ascs\Domain\Animateurs($this->app->pdo))->liste((int) ($this->pr->saisonCourante()['id'] ?? $this->app->saisonId())) as $a) {
+        // Sections vides ou arrêtées exclues : un animateur qui n'a que des cours sans inscrit ne reçoit rien
+        foreach ((new \Ascs\Domain\Animateurs($this->app->pdo))->liste((int) ($this->pr->saisonCourante()['id'] ?? $this->app->saisonId()), true) as $a) {
             [$type, $msg] = $this->envoyerAnimateur($a);
             $type === 'ok' ? $ok++ : $ko[] = $a['mail'] . ' (' . $msg . ')';
         }

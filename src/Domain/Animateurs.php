@@ -17,12 +17,16 @@ final class Animateurs
 
     /**
      * Animateurs de la saison : un par mail d'animateur, avec ses cours et son lien (créé au besoin).
+     * $avecInscrits : seulement les cours qui ont des inscrits (envoi des liens à tous les animateurs : rien aux sections vides).
      * @return list<array{mail:string,jeton:string,sections:list<array<string,mixed>>}>
      */
-    public function liste(int $saisonId): array
+    public function liste(int $saisonId, bool $avecInscrits = false): array
     {
         $par = [];
         foreach ($this->sectionsAvecMail($saisonId) as $s) {
+            if ($avecInscrits && (int) $s['inscrits'] === 0) {
+                continue;
+            }
             foreach (self::mails((string) $s['mail_animateur1']) as $m) {
                 $par[$m][] = $s;
             }
@@ -100,7 +104,8 @@ final class Animateurs
             FROM section s WHERE s.mail_animateur1 IS NOT NULL AND s.mail_animateur1 <> '' ORDER BY s.essai, s.titre");
         $st->execute([$saisonId]);
         $c = new Cartes($this->pdo);
-        $cachees = $c->rattachees();
+        // Cartes de séances rattachées à un cours, et sections arrêtées (fermées) : jamais dans les listes des animateurs
+        $cachees = array_merge($c->rattachees(), (new Arrets($this->pdo))->sections());
         $out = [];
         foreach ($st->fetchAll() as $s) {
             if (in_array((int) $s['id'], $cachees, true)) {
