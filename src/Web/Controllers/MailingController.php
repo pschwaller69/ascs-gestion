@@ -47,7 +47,7 @@ final class MailingController
 
     private function saisonPour(string $cible): int
     {
-        return Mailing::important($cible) ? $this->saisonCourante() : $this->app->saisonId();
+        return Mailing::saisonEnCours($cible) ? $this->saisonCourante() : $this->app->saisonId();
     }
 
     /** Sections choisies : cases à cocher, ou bouton radio (une seule) pour un message important. @return list<int> */
@@ -182,7 +182,7 @@ final class MailingController
         }
         return $this->app->render('mailing/fiche', [
             'c' => $c, 'dest' => $dest, 'sectionsNoms' => $noms, 'pieces' => $pieces,
-            'apercu' => $premier ? Mailing::personnaliser((string) $c['texte'], $premier, (string) $c['canal'], $this->m->sectionImportante($c), $liens) : (string) $c['texte'],
+            'apercu' => $premier ? Mailing::personnaliser((string) $c['texte'], $premier, (string) $c['canal'], $this->m->pied($c), $liens) : (string) $c['texte'],
             'retours' => (new \Ascs\Mail\Retours($this->app->pdo))->deCampagne((int) $c['id']),
             'reglages' => (new Reglages($this->app->pdo))->tous(), 'smsPret' => Sms::depuisConfig() !== null,
             'test' => implode(', ', $this->m->destinatairesTest((string) $c['canal'])), 'liensTest' => $this->lienTests(),

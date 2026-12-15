@@ -430,7 +430,7 @@
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 bloc.querySelector('.val').textContent = d.n;
-                bloc.querySelector('.lib').textContent = 'destinataire' + (d.n > 1 ? 's' : '') + ' pour ce choix (' + (q.get('cible') === 'section_importante' ? 'saison en cours' : 'saison choisie en haut de page') + ')';
+                bloc.querySelector('.lib').textContent = 'destinataire' + (d.n > 1 ? 's' : '') + ' pour ce choix (' + (q.get('cible') === 'section_importante' || q.get('cible') === 'ca' ? 'saison en cours' : 'saison choisie en haut de page') + ')';
                 noms.textContent = d.noms.join(', ');
                 var parts = Object.keys(d.exclus).map(function (k) { return d.exclus[k] + ' ' + (libelles[k] || k); });
                 exclus.textContent = parts.length ? 'Exclus : ' + parts.join(', ') + '.' : '';

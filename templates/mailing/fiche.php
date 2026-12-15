@@ -1,7 +1,7 @@
 <?php use Ascs\Domain\Mailing; use Ascs\Mail\Sms;
 /** @var array $c @var array $dest @var array $sectionsNoms @var string $apercu @var array $reglages @var bool $smsPret @var array $retours @var array $pieces */
 $retraitSms = ['{prenom}' => '', '{nom}' => '', '{prenom_parent}' => '', '{nom_parent}' => '', '{lien_reinscription}' => '', '{documents}' => ''];
-$important = Mailing::important((string) $c['cible']);
+$important = Mailing::sansDesinscription((string) $c['cible']);
 $sms = $c['canal'] === 'sms';
 $brouillon = $c['statut'] === 'brouillon';
 $actifs = array_values(array_filter($dest, static fn ($d) => $d['statut'] !== 'retire'));
@@ -24,7 +24,7 @@ $etat = ['brouillon' => 'Brouillon : à vérifier puis valider', 'validee' => 'V
 <form class="fiche" method="post" action="<?= e(url('/mailing/' . $c['id'] . '/modifier')) ?>">
     <?= csrf_field() ?>
     <?php if (!$sms): ?><?= champ('Objet', 'objet', $c['objet'], ['required' => true, 'maxlength' => 200]) ?><?php endif; ?>
-    <?= champ('Message', 'texte', $c['texte'], ['type' => 'textarea', 'rows' => $sms ? 4 : 10, 'required' => true, 'hint' => Mailing::aideVariables((string) $c['canal']) . ($sms ? '' : ($important ? ' Le rappel de la section est ajouté en bas.' : ' Le lien de désinscription est ajouté en bas.'))]) ?>
+    <?= champ('Message', 'texte', $c['texte'], ['type' => 'textarea', 'rows' => $sms ? 4 : 10, 'required' => true, 'hint' => Mailing::aideVariables((string) $c['canal']) . ($sms ? '' : ($important ? ' La raison de l\'envoi est rappelée en bas.' : ' Le lien de désinscription est ajouté en bas.'))]) ?>
     <?php if ($sms): ?><p class="aide" id="compteur-sms" aria-live="polite"></p><?php endif; ?>
     <button type="submit" class="btn">Enregistrer le message</button>
 </form>

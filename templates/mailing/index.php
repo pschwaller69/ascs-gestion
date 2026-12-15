@@ -5,6 +5,7 @@ $statuts = ['brouillon' => ['à valider', 'pastille-reste'], 'validee' => ['vali
     <div class="actions-titre">
         <a class="btn btn-principal" href="<?= e(url('/mailing/nouveau')) ?>"><?= icon('mail') ?> Nouveau mail</a>
         <a class="btn" href="<?= e(url('/mailing/nouveau', ['canal' => 'sms'])) ?>"><?= icon('mail') ?> Nouveau SMS</a>
+        <a class="btn" href="<?= e(url('/mailing/nouveau', ['cible' => 'ca'])) ?>"><?= icon('mail') ?> Mail aux membres du CA</a>
         <a class="btn" href="<?= e(url('/mailing/retours')) ?>">Retours des mailings</a>
     </div>
 </div>

@@ -89,6 +89,21 @@ $check('téléchargement compté', (int) $pdo->query("SELECT telechargements FRO
 $check('jeton inconnu refusé', $p->parJeton(str_repeat('0', 32)) === null && $p->parJeton('../../.env') === null);
 $check('campagne envoyée : pièces figées', $p->enregistrer($id, 'autre.pdf', $petit) !== null && !$p->retirer($id, (int) $l[0]['id']));
 
+echo "Membres du CA\n";
+$pdo->exec("UPDATE adherent SET membre_ca = 1 WHERE id IN (1, 2)");
+$pdo->exec("INSERT INTO adherent (id, nom, prenom, mail, genre, membre_ca, refus_mail) VALUES (4, 'LEROY', 'Anne', 'anne@exemple.fr', 0, 1, 1), (5, 'ROUX', 'Marc', 'marc@exemple.fr', 1, 1, 0)");
+$pdo->exec("INSERT INTO inscription (id, adherent_id, section_id, saison_id, montant) VALUES (4, 4, 1, 25, 10), (5, 5, 1, 25, 10)");
+$cols = array_keys(\Ascs\Schema::tables()['reglement']['cols']);
+$pdo->exec("INSERT INTO reglement (id, inscription_id, mode_reglement_id, montant, date_reglement) VALUES (1, 1, 1, 100, '2026-09-10'), (2, 4, 1, 10, '2026-09-10'), (3, 5, 1, 5, '2026-09-10')");
+$ca = $m->destinataires('mail', 'ca', 25);
+$noms = array_column($ca['retenus'], 'prenom');
+sort($noms);
+$check('CA à jour : Léa (réglée) et Anne (désinscrite des informations) ; pas Paul (non réglé), ni Marc (en partie), ni Tom (pas au CA)', $noms === ['Anne', 'Léa'], implode(',', $noms));
+$idCa = $m->creer('mail', 'ca', 25, [], 'Convocation', 'Bonjour {prenom_parent}', 'test');
+$cCa = $m->campagne($idCa);
+$check('sans lien de désinscription', !str_contains(Mailing::personnaliser('x', ['prenom' => 'A', 'nom' => 'B', 'adherent_id' => 1], 'mail', $m->pied($cCa)), 'desinscription')
+    && str_contains((string) $m->pied($cCa), 'conseil d\'administration') && count(Mailing::entetes($cCa, ['id' => 1, 'adherent_id' => 1])) === 1);
+
 echo "Brouillon supprimé\n";
 $id2 = $m->creer('mail', 'saison', 25, [], 'Essai', 'Bonjour', 'test');
 $p->enregistrer($id2, 'a.pdf', $petit);

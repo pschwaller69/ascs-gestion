@@ -23,7 +23,25 @@ final class Mailing
         'non_reinscrits' => 'Inscrits la saison précédente, pas encore réinscrits',
         'anciens' => 'Anciens adhérents (inscrits avant, pas cette saison)',
         'section_importante' => 'Information importante à une section (saison en cours)',
+        'ca' => 'Membres du CA à jour de leur adhésion (saison en cours)',
     ];
+
+    /**
+     * Mails sans lien de désinscription, envoyés aussi aux personnes désinscrites des mails d'information (jamais aux adresses invalides) :
+     * message important à une section, et messages aux membres du conseil d'administration (convocations, comptes rendus).
+     */
+    public const SANS_DESINSCRIPTION = ['section_importante', 'ca'];
+
+    public static function sansDesinscription(string $cible): bool
+    {
+        return in_array($cible, self::SANS_DESINSCRIPTION, true);
+    }
+
+    /** Cibles qui portent sur la saison en cours (d'après la date), quelle que soit la saison choisie en haut de page. */
+    public static function saisonEnCours(string $cible): bool
+    {
+        return self::important($cible) || $cible === 'ca';
+    }
 
     /**
      * Messages de service : une seule section de la saison en cours (cours annulé, changement d'horaire…).
@@ -79,6 +97,13 @@ final class Mailing
                 $sql .= 'EXISTS (SELECT 1 FROM inscription i WHERE i.adherent_id = a.id AND i.saison_id = ? AND i.section_id IN (' . implode(',', array_fill(0, count($sections), '?')) . '))';
                 $args = [$saisonId, ...$sections];
                 break;
+            case 'ca':
+                // Membres du CA inscrits à une section de la saison (hors cours d'essai) dont l'inscription est entièrement réglée
+                // (règlements à venir compris, comme partout : tout ce qui est sûr).
+                $sql .= 'a.membre_ca = 1 AND EXISTS (SELECT 1 FROM inscription i WHERE i.adherent_id = a.id AND i.saison_id = ?' . $essaiExclu . '
+                    AND i.montant - (SELECT COALESCE(SUM(r.montant), 0) FROM reglement r WHERE r.inscription_id = i.id) <= 0.005)';
+                $args[] = $saisonId;
+                break;
             case 'non_reinscrits':
                 $prec = $this->saisonPrecedente($saisonId);
                 if ($prec === null) {
@@ -104,7 +129,7 @@ final class Mailing
         // Un refus vaut pour l'adresse ou le numéro, pas seulement pour la fiche : une famille qui partage un mail
         // et se désinscrit depuis l'une des fiches ne doit plus rien recevoir par les autres.
         // Message important d'une section : le refus des mails d'information ne compte pas (les SMS refusés restent exclus).
-        $ignorerRefus = $canal === 'mail' && self::important($cible);
+        $ignorerRefus = $canal === 'mail' && self::sansDesinscription($cible);
         $refuses = $ignorerRefus ? [] : $this->refuses($canal);
         foreach ($st->fetchAll() as $a) {
             if ($canal === 'sms') {
@@ -289,10 +314,10 @@ final class Mailing
      * Texte personnalisé : {prenom}, {nom}, {prenom_parent}, {nom_parent} et {lien_reinscription} remplacés ;
      * {documents} (ou la fin du texte) reçoit les liens des fichiers trop lourds pour être joints.
      * Pour un mail d'information, lien de désinscription ajouté ;
-     * pour un message important de section ($section = nom de la section), simple rappel de la raison de l'envoi.
+     * pour un mail sans désinscription ($pied, voir pied()), simple rappel de la raison de l'envoi.
      * @param list<array{nom:string,taille:int,url:string}> $liens
      */
-    public static function personnaliser(string $texte, array $d, string $canal, ?string $section = null, array $liens = []): string
+    public static function personnaliser(string $texte, array $d, string $canal, ?string $pied = null, array $liens = []): string
     {
         $t = strtr($texte, self::valeursNoms($d));
         if ($canal === 'mail') {
@@ -308,8 +333,8 @@ final class Mailing
             $t = str_replace('{lien_reinscription}', $id > 0 ? ($canal === 'mail' ? $ri->texteMailing($id) : $ri->lien($id)) : '', $t);
         }
         if ($canal === 'mail') {
-            $t .= $section !== null
-                ? "\n\n--\nVous recevez ce message car vous êtes inscrit(e) à la section " . $section . ' cette saison.'
+            $t .= $pied !== null
+                ? "\n\n--\n" . $pied
                 : "\n\n--\nPour ne plus recevoir les mails d'information de l'association : " . self::lienDesinscription((int) $d['adherent_id']);
         }
         return $t;
@@ -318,6 +343,16 @@ final class Mailing
     public static function lienDesinscription(int $adherentId): string
     {
         return App::urlAbsolue('/desinscription/' . self::jeton($adherentId));
+    }
+
+    /** Pied d'un mail sans désinscription (raison de l'envoi), null pour un mail d'information. */
+    public function pied(array $c): ?string
+    {
+        if ((string) $c['cible'] === 'ca') {
+            return 'Vous recevez ce message en tant que membre du conseil d\'administration de l\'association.';
+        }
+        $s = $this->sectionImportante($c);
+        return $s === null ? null : 'Vous recevez ce message car vous êtes inscrit(e) à la section ' . $s . ' cette saison.';
     }
 
     /** Nom de la section d'un message important, null pour un mail d'information. */
@@ -341,7 +376,7 @@ final class Mailing
     public static function entetes(array $c, array $d): array
     {
         $l = ['X-ASCS-Ref: c' . (int) $c['id'] . '-d' . (int) ($d['id'] ?? 0)];
-        if (self::important((string) $c['cible'])) {
+        if (self::sansDesinscription((string) $c['cible'])) {
             return $l;
         }
         $jeton = self::jeton((int) $d['adherent_id']);
@@ -376,7 +411,7 @@ final class Mailing
                 continue; // sans passerelle : les SMS partent depuis le téléphone de l'association (page de l'envoi)
             }
             $lot = $c['canal'] === 'sms' ? self::LOT_SMS : self::LOT_MAIL;
-            $section = $this->sectionImportante($c);
+            $section = $this->pied($c);
             $st = $this->pdo->prepare(self::SELECT_DEST . " WHERE d.campagne_id = ? AND d.statut = 'a_envoyer' ORDER BY d.id LIMIT $lot");
             $st->execute([$c['id']]);
             $pj = $c['canal'] === 'mail' ? (new PiecesMailing($this->pdo))->pourEnvoi((int) $c['id']) : ['jointes' => [], 'liens' => []];
@@ -473,7 +508,7 @@ final class Mailing
         $st->execute([$campagneId]);
         $modele = $st->fetch() ?: ['prenom' => 'Prénom', 'nom' => 'NOM', 'prenom_parent' => 'Prénom du parent', 'nom_parent' => 'NOM DU PARENT', 'adherent_id' => 0];
         $pj = $canal === 'mail' ? (new PiecesMailing($this->pdo))->pourEnvoi($campagneId) : ['jointes' => [], 'liens' => []];
-        $texte = self::personnaliser((string) $c['texte'], $modele, $canal, $this->sectionImportante($c), $pj['liens']);
+        $texte = self::personnaliser((string) $c['texte'], $modele, $canal, $this->pied($c), $pj['liens']);
         if ($canal === 'sms') {
             $sms = Sms::depuisConfig();
             foreach ($cibles as $num) {

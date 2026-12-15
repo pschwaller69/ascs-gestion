@@ -62,6 +62,7 @@ final class Ribbon
                     ['Section', 'mail', '/mailing/nouveau?cible=section', null],
                     ['N-1 non réinscrits', 'mail', '/mailing/nouveau?cible=non_reinscrits', null],
                     ['Anciens adhérents', 'mail', '/mailing/nouveau?cible=anciens', null],
+                    ['Membres du CA', 'mail', '/mailing/nouveau?cible=ca', null],
                 ],
                 'SMS' => [
                     ['Nouveau SMS', 'mail', '/mailing/nouveau?canal=sms', null],

@@ -359,6 +359,7 @@ a.tuile:hover { border-color: var(--teal); }
 /* Mailings et SMS */
 .choix-radio, .choix-case { display: flex; gap: .5rem; align-items: baseline; padding: .2rem 0; }
 .sections-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 1rem; margin: .5rem 0 .5rem 1.6rem; }
+.sections-choix[hidden] { display: none; }
 .apercu-dest { margin: .75rem 0 0; }
 .apercu-message { white-space: pre-wrap; font-family: inherit; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: .75rem 1rem; margin: 0; }
 tr.retire td { color: var(--muted); text-decoration: line-through; }

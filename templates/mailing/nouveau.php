@@ -12,7 +12,7 @@ $exclus = ['refus' => $sms ? 'ont refusé les SMS' : 'ont refusé les mails', 's
     <fieldset>
         <legend>Destinataires</legend>
         <?php if (!$sms): ?><p class="aide">Mails d'information (avec lien de désinscription, jamais envoyés aux personnes désinscrites) :</p><?php endif; ?>
-        <?php foreach (Mailing::CIBLES as $k => $lib): if (Mailing::important($k)) { continue; } ?>
+        <?php foreach (Mailing::CIBLES as $k => $lib): if (Mailing::sansDesinscription($k)) { continue; } ?>
             <label class="choix-radio"><input type="radio" name="cible" value="<?= e($k) ?>"<?= attr($d['cible'] === $k, 'checked') ?>> <?= e($lib) ?></label>
         <?php endforeach; ?>
         <div class="sections-choix<?= isset($err['sections']) ? ' en-erreur' : '' ?>"<?= $d['cible'] === 'section' ? '' : ' hidden' ?> id="choix-sections">
@@ -31,8 +31,10 @@ $exclus = ['refus' => $sms ? 'ont refusé les SMS' : 'ont refusé les mails', 's
                 <label class="choix-radio"><input type="radio" name="section_unique" value="<?= (int) $s['id'] ?>"<?= attr($important && in_array((int) $s['id'], $d['sections'], true), 'checked') ?>> <?= e($s['titre']) ?> <small class="aide">(<?= (int) $s['n'] ?>)</small></label>
             <?php endforeach; ?>
         </div>
+        <?php if (!$sms): ?><p class="aide">Conseil d'administration (convocation, compte rendu…), sans lien de désinscription : membres du CA inscrits à une section de la saison en cours, inscription entièrement réglée :</p><?php endif; ?>
+        <label class="choix-radio"><input type="radio" name="cible" value="ca"<?= attr($d['cible'] === 'ca', 'checked') ?>> <?= e(Mailing::CIBLES['ca']) ?><?= $saisonCourante !== '' ? ' : ' . e($saisonCourante) : '' ?></label>
         <div class="compteur-envoi" id="compteur-dest" data-url="<?= e(url('/mailing/compter')) ?>" role="status" aria-live="polite">
-            <span class="val"><?= count($apercu['retenus']) ?></span><span class="lib">destinataire<?= count($apercu['retenus']) > 1 ? 's' : '' ?> pour ce choix (<?= $important ? 'saison en cours' : 'saison choisie en haut de page' ?>)</span>
+            <span class="val"><?= count($apercu['retenus']) ?></span><span class="lib">destinataire<?= count($apercu['retenus']) > 1 ? 's' : '' ?> pour ce choix (<?= Mailing::saisonEnCours($d['cible']) ? 'saison en cours' : 'saison choisie en haut de page' ?>)</span>
         </div>
         <details class="noms-dest"><summary>Voir les noms</summary><p id="noms-dest"><?= e(implode(', ', array_map(static fn ($x) => trim($x['prenom'] . ' ' . $x['nom']), $apercu['retenus']))) ?></p></details>
         <p class="apercu-dest" id="exclus-dest" data-libelles="<?= e(json_encode($exclus, JSON_UNESCAPED_UNICODE)) ?>"><?php
