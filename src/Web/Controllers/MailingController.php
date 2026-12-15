@@ -75,7 +75,7 @@ final class MailingController
     {
         $canal = ($_GET['canal'] ?? '') === 'sms' ? 'sms' : 'mail';
         $cible = isset(Mailing::CIBLES[$_GET['cible'] ?? '']) ? $_GET['cible'] : 'saison';
-        $d = ['canal' => $canal, 'cible' => $cible, 'sections' => self::sectionsSaisies($_GET, $cible), 'objet' => '', 'texte' => $canal === 'sms' ? '' : "Bonjour {prenom},\n\n"];
+        $d = ['canal' => $canal, 'cible' => $cible, 'sections' => self::sectionsSaisies($_GET, $cible), 'objet' => '', 'texte' => $canal === 'sms' ? '' : "Bonjour {prenom_parent},\n\n"];
         // Modèle : invitation à la communauté WhatsApp de l'association (tous les adhérents de la saison)
         $wa = (string) \Ascs\Parametres::get($this->app->pdo, 'whatsapp_communaute');
         if (($_GET['modele'] ?? '') === 'whatsapp' && $wa !== '') {
@@ -83,8 +83,8 @@ final class MailingController
             $d['cible'] = 'saison';
             $d['objet'] = 'Rejoignez la communauté WhatsApp de ' . $asso;
             $d['texte'] = $canal === 'sms'
-                ? 'Bonjour {prenom}, rejoignez la communauté WhatsApp de ' . $asso . ' : infos des sections, annulations de cours, événements. ' . $wa
-                : "Bonjour {prenom},\n\nL'association a une communauté WhatsApp qui réunit toutes les sections : informations de votre section, annulations ou changements de cours, événements de l'association.\n\nPour la rejoindre, ouvrez ce lien depuis votre téléphone :\n" . $wa
+                ? 'Bonjour {prenom_parent}, rejoignez la communauté WhatsApp de ' . $asso . ' : infos des sections, annulations de cours, événements. ' . $wa
+                : "Bonjour {prenom_parent},\n\nL'association a une communauté WhatsApp qui réunit toutes les sections : informations de votre section, annulations ou changements de cours, événements de l'association.\n\nPour la rejoindre, ouvrez ce lien depuis votre téléphone :\n" . $wa
                   . "\n\nVous pouvez ensuite choisir les groupes de vos sections. Votre numéro n'est visible que des administrateurs de la communauté.\n\nÀ bientôt,\n" . $asso;
         }
         return $this->form($d, []);
@@ -131,7 +131,7 @@ final class MailingController
         if ($d['canal'] === 'mail' && $d['objet'] === '') {
             $err['objet'] = 'Obligatoire.';
         }
-        if ($d['texte'] === '' || $d['texte'] === 'Bonjour {prenom},') {
+        if ($d['texte'] === '' || in_array($d['texte'], ['Bonjour {prenom},', 'Bonjour {prenom_parent},'], true)) {
             $err['texte'] = 'Écrivez le message.';
         }
         if ($d['cible'] === 'section' && !$d['sections']) {

@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.31.1
+
+- Mailings : un nouveau mail et le modèle WhatsApp commencent par « Bonjour {prenom_parent}, » (on écrit en général aux parents ; pour un adulte sans parent sur sa fiche, c'est son propre prénom). {prenom_parent} et {nom_parent} passent en tête de l'aide des variables.
+
 ## 0.31.0
 
 - Mailings : pièces jointes (demande de Patrick du 15/12/2026), sur la page du brouillon, 5 fichiers au plus (PDF, image, Word, Excel, LibreOffice ; 10 Mo chacun ; type vérifié dans le contenu du fichier).

@@ -250,10 +250,10 @@ final class Mailing
 
     /** Variables d'un message, avec leur explication (aide des formulaires). */
     public const VARIABLES = [
+        '{prenom_parent}' => 'prénom du parent, à qui l\'on écrit d\'habitude (celui de l\'adhérent si la fiche n\'a pas de parent)',
+        '{nom_parent}' => 'nom du parent (même règle)',
         '{prenom}' => 'prénom de l\'adhérent (l\'enfant pour un mineur)',
         '{nom}' => 'nom de l\'adhérent',
-        '{prenom_parent}' => 'prénom du parent (celui de l\'adhérent si la fiche n\'a pas de parent)',
-        '{nom_parent}' => 'nom du parent (même règle)',
         '{lien_reinscription}' => 'lien de réinscription personnel (formulaire déjà rempli ; un lien par enfant quand la famille partage l\'adresse)',
     ];
 
