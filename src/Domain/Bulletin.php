@@ -279,7 +279,7 @@ TXT;
         if ($ids) {
             $st = $this->pdo->query('SELECT id, titre, montant FROM section WHERE id IN (' . implode(',', $ids) . ') ORDER BY titre');
             foreach ($st->fetchAll() as $s) {
-                $lignes[] = ['libelle' => (string) $s['titre'], 'montant' => Tarifs::montant((float) $s['montant'], (string) $s['titre'], $rill)];
+                $lignes[] = ['libelle' => (string) $s['titre'], 'montant' => Tarifs::propose($this->pdo, $s, $rill, substr((string) ($d['cree_le'] ?? ''), 0, 10) ?: null, ((int) ($d['saison_id'] ?? 0)) ?: null)];
             }
         }
         $total = array_sum(array_column($lignes, 'montant'));

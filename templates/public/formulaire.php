@@ -1,3 +1,4 @@
+<?php $pdoTarifs = Ascs\Db::connect(); $saisonTarifs = (new Ascs\Domain\EnLigne($pdoTarifs))->saisonId(); $reducEnCours = $type === 'essai' ? null : Ascs\Domain\Reductions::pour($pdoTarifs)->active(null); ?>
 <?php
 /** @var string $type @var array $s @var array $err @var array $sections @var array $canaux */
 $essai = $type === 'essai';
@@ -16,6 +17,7 @@ $coche = static fn (string $k, string $v) => in_array($v, (array) ($s[$k] ?? [])
     : 'Remplissez ce formulaire pour vous inscrire, ou inscrire votre enfant. Le bureau valide l\'inscription et vous indique comment régler si ce n\'est pas déjà fait.' ?></p>
 <?php if (!empty($reinscription)): ?><p class="flash flash-ok" role="status">Bonjour <?= e($reinscription) ?> ! Vos informations de l'an dernier sont déjà remplies : vérifiez-les, corrigez ce qui a changé et choisissez vos activités.</p><?php endif; ?>
 <?php if ($message): ?><p class="flash flash-info"><?= nl2br(e($message)) ?></p><?php endif; ?>
+<?php if ($reducEnCours): ?><p class="flash flash-info"><?= e($reducEnCours['libelle']) ?> : −<?= e(Ascs\Domain\Reductions::pct($reducEnCours['pourcentage'])) ?> % sur les activités (hors adhésion et frais de dossier, sauf certaines activités)<?= $reducEnCours['au'] ? ' jusqu\'au ' . e(dfr($reducEnCours['au'])) : '' ?>. Les prix affichés en tiennent compte.</p><?php endif; ?>
 
 <?php if ($err): ?>
 <div class="flash flash-erreur resume-erreurs" role="alert" tabindex="-1" id="resume-erreurs">
@@ -44,14 +46,14 @@ $coche = static fn (string $k, string $v) => in_array($v, (array) ($s[$k] ?? [])
                 <?php if ($essai): ?>
                     <input type="radio" id="<?= $id ?>" name="section" value="<?= (int) $sec['id'] ?>"<?= attr(!$sec['complet'] && (string) $s['section'] === (string) $sec['id'], 'checked') ?><?= attr((bool) $sec['complet'], 'disabled') ?>>
                 <?php else: ?>
-                    <input type="checkbox" id="<?= $id ?>" name="sections[]" value="<?= (int) $sec['id'] ?>"<?= attr(!$sec['complet'] && in_array((string) $sec['id'], (array) $s['sections'], true), 'checked') ?><?= attr((bool) $sec['complet'], 'disabled') ?> data-titre="<?= e($sec['titre']) ?>" data-nature="<?= e($natures[(int) $sec['id']] ?? 'aucune') ?>" data-tarif="<?= e(number_format((float) $sec['montant'], 2, '.', '')) ?>" data-tarif-rillieux="<?= e(number_format(Ascs\Domain\Tarifs::montant((float) $sec['montant'], (string) $sec['titre'], true), 2, '.', '')) ?>">
+                    <input type="checkbox" id="<?= $id ?>" name="sections[]" value="<?= (int) $sec['id'] ?>"<?= attr(!$sec['complet'] && in_array((string) $sec['id'], (array) $s['sections'], true), 'checked') ?><?= attr((bool) $sec['complet'], 'disabled') ?> data-titre="<?= e($sec['titre']) ?>" data-nature="<?= e($natures[(int) $sec['id']] ?? 'aucune') ?>" data-tarif="<?= e(number_format(Ascs\Domain\Tarifs::propose($pdoTarifs, $sec, false, null, $saisonTarifs), 2, '.', '')) ?>" data-tarif-rillieux="<?= e(number_format(Ascs\Domain\Tarifs::propose($pdoTarifs, $sec, true, null, $saisonTarifs), 2, '.', '')) ?>">
                 <?php endif; ?>
                 <span class="carte-texte">
                     <strong><?= e(preg_replace('/^Z\s+ESSAI\s+/i', '', $sec['titre'])) ?></strong>
                     <?php if ($essai && $sec['complet']): ?><span class="complet">Complet : pas de cours d'essai pour le moment</span>
                     <?php elseif (!$essai && $sec['complet']): ?><span class="complet">Complet : contactez le bureau pour la liste d'attente</span>
                     <?php elseif (!$essai && $sec['libres'] !== null && $sec['libres'] <= 3): ?><span class="places-restantes">Plus que <?= (int) $sec['libres'] ?> place<?= $sec['libres'] > 1 ? 's' : '' ?></span><?php endif; ?>
-                    <?php if (!$essai && (float) $sec['montant'] > 0): $rill = Ascs\Domain\Tarifs::montant((float) $sec['montant'], (string) $sec['titre'], true); ?><span class="prix"><?= e(money($sec['montant'])) ?><?= $rill < (float) $sec['montant'] ? ' · ' . e(money($rill)) . ' pour les habitants de Rillieux' : '' ?></span><?php endif; ?>
+                    <?php if (!$essai && (float) $sec['montant'] > 0): $ext = Ascs\Domain\Tarifs::propose($pdoTarifs, $sec, false, null, $saisonTarifs); $rill = Ascs\Domain\Tarifs::propose($pdoTarifs, $sec, true, null, $saisonTarifs); $avant = Ascs\Domain\Tarifs::montant((float) $sec['montant'], (string) $sec['titre'], true); ?><span class="prix"><?php if ($ext < (float) $sec['montant']): ?><s><?= e(money($sec['montant'])) ?></s> <?php endif; ?><?= e(money($ext)) ?><?= $rill < $ext ? ' · ' . ($rill < $avant ? '<s>' . e(money($avant)) . '</s> ' : '') . e(money($rill)) . ' pour les habitants de Rillieux' : '' ?></span><?php endif; ?>
                     <?php if ($essai && ($sec['essai_debut'] ?? null) && $sec['essai_debut'] > date('Y-m-d')): ?><span class="reprise">Essai possible à partir du <?= e(dfr($sec['essai_debut'])) ?></span>
                     <?php elseif (!$essai && ($sec['reprise'] ?? null)): ?><span class="reprise">Reprise des cours le <?= e(dfr($sec['reprise'])) ?></span><?php endif; ?>
                     <?php if (!empty($sec['adresse'])): ?><span class="desc lieu">📍 <?= e($sec['adresse']) ?></span><?php endif; ?>

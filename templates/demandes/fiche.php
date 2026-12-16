@@ -126,7 +126,7 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
                     <?php foreach ($saisons as $s): ?><option value="<?= (int) $s['id'] ?>"<?= attr((string) ($post['saison_id'] ?? $d['saison_id']) === (string) $s['id'], 'selected') ?>><?= e($s['titre']) ?></option><?php endforeach; ?>
                 </select>
             </div>
-            <?php foreach ($d['liste_sections'] as $s): $sid = (int) $s['id']; $m = $montants[$sid] ?? number_format($essai ? 0 : Ascs\Domain\Tarifs::montant((float) $s['montant'], (string) $s['titre'], $rillieuxDemande), 2, ',', ''); ?>
+            <?php foreach ($d['liste_sections'] as $s): $sid = (int) $s['id']; $m = $montants[$sid] ?? number_format($essai ? 0 : Ascs\Domain\Tarifs::propose(Ascs\Db::connect(), $s, $rillieuxDemande, substr((string) ($d['cree_le'] ?? ''), 0, 10) ?: null, (int) ($post['saison_id'] ?? $d['saison_id']) ?: null), 2, ',', ''); ?>
                 <div class="ligne-insc<?= isset($err['montant_' . $sid]) ? ' en-erreur' : '' ?>">
                     <label class="coche" for="cr-<?= $sid ?>"><input type="checkbox" id="cr-<?= $sid ?>" name="creer[]" value="<?= $sid ?>"<?= attr(in_array((string) $sid, $creer, true), 'checked') ?>> <span><?= e($s['titre']) ?></span></label>
                     <?php if ($essai): ?><input type="hidden" name="montant[<?= $sid ?>]" value="0"><?= $d['date_essai'] ? '<span class="aide">essai souhaité le ' . e(dfr($d['date_essai'])) . '</span>' : '' ?><?php else: ?>

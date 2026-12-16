@@ -3,6 +3,15 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.33.0
+
+- Paramétrage > Tarifs et réductions (nouvelle page, demandes de Patrick du 16/12/2026).
+- Réductions par période : nom, date de début, date de fin (facultative), pourcentage, sections sans réduction (cochées par défaut : cartes de séances, jogging, bénévole, conseil d'administration). Exemple : −35 % à partir du 1er janvier ; d'autres en fin de saison (si deux périodes se chevauchent, celle qui commence le plus tard s'applique).
+  - Calcul : tarif de la personne (−10 € Rillieux compris) moins l'adhésion et les frais de dossier de la saison (Rillieux ou extérieurs), pourcentage appliqué au reste, arrondi à l'euro inférieur, puis adhésion et frais rajoutés. Ex. extérieur 300 € → 209 €, Rillieux 290 € → 199 €.
+  - D'après la date de l'inscription (bureau) ou de la demande (en ligne). Seul le montant proposé change : nouvelle inscription, validation des demandes, formulaire public (prix barrés, bandeau de la réduction, récapitulatif et paiement HelloAsso). Inscriptions déjà saisies inchangées.
+- Adhésion et frais de dossier Rillieux / extérieurs réglables par saison sur la même page (avant : seulement depuis l'export du comptable).
+- Test `tests/reductions.php` : 13 contrôles.
+
 ## 0.32.0
 
 - Mailings : nouvelle cible « Membres du CA à jour de leur adhésion » (bouton « Mail aux membres du CA » sur la page des mailings, et « Membres du CA » dans le ruban Mail). Destinataires : fiches cochées « Membre CA » inscrites à une section de la saison en cours (hors cours d'essai), inscription entièrement réglée (règlements à venir compris).

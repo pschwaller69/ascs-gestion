@@ -33,4 +33,14 @@ final class Tarifs
         }
         return max(0.0, $tarifSection - self::REDUCTION_RILLIEUX);
     }
+
+    /**
+     * Montant proposé pour une inscription à cette date : tarif (réduction Rillieux) puis réduction de la période en cours
+     * (Paramétrage > Réductions), adhésion et frais de dossier non réduits. @param array{id:int|string,titre:string,montant:float|string} $section
+     */
+    public static function propose(\PDO $pdo, array $section, bool $rillieux, ?string $date = null, ?int $saisonId = null): float
+    {
+        $normal = self::montant((float) $section['montant'], (string) $section['titre'], $rillieux);
+        return Reductions::pour($pdo)->montant($normal, (int) $section['id'], $rillieux, $date, $saisonId);
+    }
 }

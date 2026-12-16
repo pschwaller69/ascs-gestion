@@ -1,6 +1,7 @@
 <?php /** @var array $d @var array $err @var array $sections @var array $saisons @var string $action @var int $adherentId @var bool $edition */
 // Places des activités limitées (capacité de la salle) : affichées dans la liste, jamais bloquantes ici
 $places = $places ?? (new Ascs\Domain\Places(Ascs\Db::connect()))->etat((int) ($d['saison_id'] ?: 0)); ?>
+<?php $reducDate = Ascs\Domain\Reductions::pour(Ascs\Db::connect())->active(substr((string) $d['date_inscription'], 0, 10) ?: null); ?>
 <form class="fiche" method="post" action="<?= e($action) ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="adherent_id" value="<?= (int) $adherentId ?>">
@@ -11,7 +12,7 @@ $places = $places ?? (new Ascs\Domain\Places(Ascs\Db::connect()))->etat((int) ($
             <select id="f_section_id" name="section_id" required data-prix-section<?= isset($err['section_id']) ? ' aria-invalid="true" aria-describedby="f_section_id-err"' : '' ?>>
                 <option value="">Choisir…</option>
                 <?php foreach ($sections as $s): ?>
-                    <option value="<?= (int) $s['id'] ?>" data-montant="<?= e(number_format(Ascs\Domain\Tarifs::montant((float) $s['montant'], (string) $s['titre'], $rillieux), 2, ',', '')) ?>"<?= attr((string) $d['section_id'] === (string) $s['id'], 'selected') ?>><?= e($s['titre']) ?><?php if (isset($places[(int) $s['id']])): $pe = $places[(int) $s['id']]; ?> (<?= (int) $pe['inscrits'] ?>/<?= (int) $pe['places'] ?><?= $pe['inscrits'] >= $pe['places'] ? ', complet' : '' ?>)<?php endif; ?></option>
+                    <option value="<?= (int) $s['id'] ?>" data-montant="<?= e(number_format(Ascs\Domain\Tarifs::propose(Ascs\Db::connect(), $s, $rillieux, substr((string) $d['date_inscription'], 0, 10) ?: null, (int) $d['saison_id'] ?: null), 2, ',', '')) ?>"<?= attr((string) $d['section_id'] === (string) $s['id'], 'selected') ?>><?= e($s['titre']) ?><?php if (isset($places[(int) $s['id']])): $pe = $places[(int) $s['id']]; ?> (<?= (int) $pe['inscrits'] ?>/<?= (int) $pe['places'] ?><?= $pe['inscrits'] >= $pe['places'] ? ', complet' : '' ?>)<?php endif; ?></option>
                 <?php endforeach; ?>
             </select>
             <?php if (isset($err['section_id'])): ?><p class="msg-erreur" id="f_section_id-err"><?= e($err['section_id']) ?></p><?php endif; ?>
@@ -25,7 +26,7 @@ $places = $places ?? (new Ascs\Domain\Places(Ascs\Db::connect()))->etat((int) ($
         </div>
         <?= champ('Montant (tarif complet)', 'montant', $d['montant'], ['required' => true, 'inputmode' => 'decimal', 'error' => $err['montant'] ?? null, 'hint' => 'Le prix complet de la section, même payé en plusieurs fois. ' . ($rillieux
             ? 'Habitant de Rillieux : 10 € de réduction déjà déduits du tarif proposé (sauf jogging, marche, bénévole et conseil d\'administration).'
-            : 'Adresse hors Rillieux : tarif extérieur.')]) ?>
+            : 'Adresse hors Rillieux : tarif extérieur.') . ($reducDate ? ' Réduction « ' . $reducDate['libelle'] . ' » (−' . Ascs\Domain\Reductions::pct($reducDate['pourcentage']) . ' % hors adhésion et frais de dossier) comprise dans le montant proposé, sauf sections exclues.' : '')]) ?>
         <?= champ('Date d\'inscription', 'date_inscription', substr((string) $d['date_inscription'], 0, 10), ['type' => 'date', 'error' => $err['date_inscription'] ?? null]) ?>
         <?= champ('Fait à', 'fait_a', $d['fait_a'], ['maxlength' => 60]) ?>
     </div>
