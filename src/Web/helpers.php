@@ -51,6 +51,23 @@ function dfr(?string $iso): string
     return "$m[3]/$m[2]/$m[1]";
 }
 
+/** Âge en texte pour placer dans un cours : « 12 ans », plus l'âge au début de la saison s'il diffère (« 12 ans, 11 ans à la rentrée 2026 »). */
+function age_texte(?string $iso, ?string $debutSaison = null): string
+{
+    $a = age_from($iso);
+    if ($a === null) {
+        return '';
+    }
+    $t = $a . ' an' . ($a > 1 ? 's' : '');
+    if ($debutSaison && preg_match('/^\d{4}-\d{2}-\d{2}/', $debutSaison)) {
+        $r = (new DateTimeImmutable(substr((string) $iso, 0, 10)))->diff(new DateTimeImmutable(substr($debutSaison, 0, 10)))->y;
+        if ($r !== $a) {
+            $t .= ', ' . $r . ' an' . ($r > 1 ? 's' : '') . ' à la rentrée ' . substr($debutSaison, 0, 4);
+        }
+    }
+    return $t;
+}
+
 function age_from(?string $iso): ?int
 {
     if (!$iso || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $iso)) {

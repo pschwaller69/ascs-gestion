@@ -1,3 +1,4 @@
+<?php $debutSaison = ($st = Ascs\Db::connect()->prepare('SELECT date_debut FROM saison WHERE id = ?')) && $st->execute([(int) $d['saison_id']]) ? (string) $st->fetchColumn() : null; ?>
 <?php
 $essai = $d['type'] === 'essai';
 $creer = $post ? array_map('strval', (array) ($post['creer'] ?? [])) : array_map(static fn ($s) => (string) $s['id'], $d['liste_sections']);
@@ -14,7 +15,7 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
     <table class="infos">
         <tr><th>Reçue le</th><td><?= e(dfr($d['cree_le'])) ?> à <?= e(substr((string) $d['cree_le'], 11, 5)) ?></td></tr>
         <tr><th>Nom</th><td><strong><?= e(trim($d['nom'] . ' ' . $d['prenom'])) ?></strong> (<?= (int) $d['genre'] === 0 ? 'femme' : 'homme' ?>)</td></tr>
-        <tr><th>Date de naissance</th><td><?= e(dfr($d['date_naissance'])) ?> (<?= (int) age_from($d['date_naissance']) ?> ans)</td></tr>
+        <tr><th>Date de naissance</th><td><?= e(dfr($d['date_naissance'])) ?> — <strong><?= e(age_texte($d['date_naissance'], $debutSaison)) ?></strong></td></tr>
         <?php if ($d['nom_parent']): ?><tr><th>Parent</th><td><?= e(trim($d['nom_parent'] . ' ' . $d['prenom_parent'])) ?></td></tr><?php endif; ?>
         <tr><th>Mail / téléphone</th><td><?= e($d['mail']) ?><br><?= e($d['telephone']) ?></td></tr>
         <tr><th>Adresse</th><td><?= e(trim($d['adresse'] . ' ' . $d['code_postal'] . ' ' . $d['ville'])) ?></td></tr>
@@ -93,7 +94,7 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
                 <label class="choix">
                     <input type="radio" name="adherent" value="<?= (int) $c['id'] ?>"<?= attr($choix === (string) $c['id'], 'checked') ?> data-choix-adherent>
                     <span><a href="<?= e(url('/adherents/' . $c['id'])) ?>" target="_blank" rel="noopener"><?= e(trim($f['nom'] . ' ' . $f['prenom'])) ?></a>
-                        <?= $f['date_naissance'] ? '— ' . e(dfr($f['date_naissance'])) : '' ?>
+                        <?= $f['date_naissance'] ? '— ' . e(dfr($f['date_naissance'])) . ' (' . e(age_texte($f['date_naissance'], $debutSaison)) . ')' : '' ?>
                         <span class="pastille pastille-niv-<?= e($c['niveau']) ?>"><?= e($niveaux[$c['niveau']]) ?></span>
                         <small class="aide"><?= e(implode(', ', $c['raisons'])) ?></small>
                         <?php $ad = Ascs\Domain\Demandes::texteAnneeDerniere($anneesDernieres[(int) $c['id']] ?? null); ?>

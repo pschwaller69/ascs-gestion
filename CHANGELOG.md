@@ -8,6 +8,7 @@ Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip
 - Demandes à valider : on voit où était la personne la saison précédente (demande de Patrick du 17/12/2026), pour la mettre dans les bons cours. Activités et créneaux (jour, heure), hors cours d'essai, la dernière saison avant celle de la demande.
   - Liste « À traiter » : sous les activités demandées, « l'an dernier : 2025-2026 : Judo enfants (Mardi 17:30) », quand la fiche est sûre (lien de réinscription, fiche retrouvée par le formulaire, ou un seul doublon certain).
   - Page de la demande : la même ligne sous chaque fiche proposée, ou « Pas inscrit(e) les saisons précédentes ».
+- Âge affiché à côté de la date de naissance (page de la demande, fiches proposées, liste) : âge du jour, et l'âge à la rentrée de la saison de la demande quand il est différent (« 12 ans, 11 ans à la rentrée 2026 »).
 - Test `tests/reprise.php` : 13 contrôles.
 
 ## 0.34.0

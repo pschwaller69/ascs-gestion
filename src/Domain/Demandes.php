@@ -58,7 +58,7 @@ final class Demandes
     /** @return list<array<string,mixed>> */
     public function liste(string $statut, int $limite = 300): array
     {
-        $st = $this->pdo->prepare("SELECT d.*, (SELECT COALESCE(SUM(p.montant),0) FROM paiement_en_ligne p WHERE p.demande_id = d.id AND p.statut = 'paye') AS paye_en_ligne FROM demande d WHERE d.statut = ? ORDER BY d.cree_le " . ($statut === 'a_traiter' ? 'ASC' : 'DESC') . ' LIMIT ' . (int) $limite);
+        $st = $this->pdo->prepare("SELECT d.*, (SELECT date_debut FROM saison WHERE id = d.saison_id) AS debut_saison, (SELECT COALESCE(SUM(p.montant),0) FROM paiement_en_ligne p WHERE p.demande_id = d.id AND p.statut = 'paye') AS paye_en_ligne FROM demande d WHERE d.statut = ? ORDER BY d.cree_le " . ($statut === 'a_traiter' ? 'ASC' : 'DESC') . ' LIMIT ' . (int) $limite);
         $st->execute([$statut]);
         $out = [];
         foreach ($st->fetchAll() as $d) {
