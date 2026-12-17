@@ -88,6 +88,65 @@ final class PresenceController
         $this->sauverAjout($this->resoudre($p, 'animateur'));
     }
 
+    /* ---------- Application installable (écran d'accueil du téléphone) ---------- */
+
+    /**
+     * Chaque lien a son propre manifeste : l'application installée s'ouvre directement sur la page
+     * de l'animateur (ou du cours, ou du contrôleur), jamais sur le bureau.
+     * @return array{base:string,nom:string}
+     */
+    private static function pwa(string $base, string $nom): array
+    {
+        return ['base' => $base, 'nom' => $nom];
+    }
+
+    public function manifesteSection(array $p): void
+    {
+        $this->manifeste($this->resoudre($p, 'section'));
+    }
+
+    public function manifesteAnimateur(array $p): void
+    {
+        $this->manifeste($this->resoudre($p, 'animateur'));
+    }
+
+    public function manifesteControle(array $p): void
+    {
+        $this->manifeste($this->resoudre($p, 'controleur'));
+    }
+
+    private function manifeste(?array $c): void
+    {
+        self::entetes();
+        if (!$c || empty($c['pwa'])) {
+            http_response_code(404);
+            exit;
+        }
+        $debut = url($c['pwa']['base']);
+        $court = mb_strlen($c['pwa']['nom']) > 12 ? mb_substr($c['pwa']['nom'], 0, 11) . '…' : $c['pwa']['nom'];
+        header('Content-Type: application/manifest+json; charset=utf-8');
+        header('Cache-Control: no-cache');
+        echo json_encode([
+            'id' => $debut,
+            'name' => 'ASCS – ' . $c['pwa']['nom'],
+            'short_name' => $court,
+            'description' => 'Liste de présence ASCS Les Semailles',
+            'lang' => 'fr',
+            'start_url' => $debut,
+            'scope' => $debut,
+            'display' => 'standalone',
+            'orientation' => 'portrait',
+            'background_color' => '#f2f5f5',
+            'theme_color' => '#064c48',
+            'icons' => [
+                ['src' => url('/assets/icones/icone-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => url('/assets/icones/icone-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => url('/assets/icones/icone-masquable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        exit;
+    }
+
     /* ---------- Lien d'un contrôleur (tous les cours) ---------- */
 
     public function controle(array $p): string
@@ -124,7 +183,8 @@ final class PresenceController
         }
         if ($type === 'section') {
             $s = $this->pr->parJeton((string) $p['jeton']);
-            return $s ? ['s' => $s, 'saison' => $saison, 'base' => '/presence/' . $p['jeton'], 'q' => [], 'onglets' => [], 'par' => 'Animateur ' . $s['titre']] : null;
+            return $s ? ['s' => $s, 'saison' => $saison, 'base' => '/presence/' . $p['jeton'], 'q' => [], 'onglets' => [], 'par' => 'Animateur ' . $s['titre'],
+                'pwa' => self::pwa('/presence/' . $p['jeton'], (string) $s['titre'])] : null;
         }
         if ($type === 'controleur') {
             $ctl = (new \Ascs\Domain\Controleurs($this->app->pdo))->parJeton((string) $p['jeton']);
@@ -135,7 +195,7 @@ final class PresenceController
             $voulu = (int) ($_POST['s'] ?? $_GET['s'] ?? 0);
             $ok = in_array($voulu, array_column($cours, 'id'), true);
             return ['s' => $ok ? $this->pr->section($voulu) : null, 'saison' => $saison, 'base' => '/controle/' . $p['jeton'], 'q' => $ok ? ['s' => $voulu] : [],
-                'onglets' => [], 'par' => 'Contrôleur ' . $ctl['nom'], 'controleur' => $ctl, 'cours' => $cours];
+                'onglets' => [], 'par' => 'Contrôleur ' . $ctl['nom'], 'controleur' => $ctl, 'cours' => $cours, 'pwa' => self::pwa('/controle/' . $p['jeton'], 'Contrôle')];
         }
         $an = new Animateurs($this->app->pdo);
         $mail = $an->parJeton((string) $p['jeton']);
@@ -144,7 +204,7 @@ final class PresenceController
         }
         $onglets = $an->sections($mail, (int) $saison['id']);
         if (!$onglets) {
-            return ['s' => null, 'saison' => $saison, 'base' => '/animateur/' . $p['jeton'], 'q' => [], 'onglets' => [], 'par' => $mail];
+            return ['s' => null, 'saison' => $saison, 'base' => '/animateur/' . $p['jeton'], 'q' => [], 'onglets' => [], 'par' => $mail, 'pwa' => self::pwa('/animateur/' . $p['jeton'], 'Mes cours')];
         }
         $ids = array_map(static fn ($o) => (int) $o['id'], $onglets);
         $voulu = (int) ($_POST['s'] ?? $_GET['s'] ?? 0);
@@ -154,7 +214,8 @@ final class PresenceController
             $st->execute([(int) date('N')]);
             $voulu = (int) ($st->fetchColumn() ?: $ids[0]);
         }
-        return ['s' => $this->pr->section($voulu), 'saison' => $saison, 'base' => '/animateur/' . $p['jeton'], 'q' => ['s' => $voulu], 'onglets' => $onglets, 'par' => $mail];
+        return ['s' => $this->pr->section($voulu), 'saison' => $saison, 'base' => '/animateur/' . $p['jeton'], 'q' => ['s' => $voulu], 'onglets' => $onglets, 'par' => $mail,
+            'pwa' => self::pwa('/animateur/' . $p['jeton'], 'Mes cours')];
     }
 
     private static function entetes(): void

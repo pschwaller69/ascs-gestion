@@ -37,20 +37,33 @@
     <ul class="liste-animateurs">
     <?php foreach ($controleurs as $ct): $lienC = Ascs\Web\App::urlAbsolue('/controle/' . $ct['jeton']); ?>
         <li>
-            <div class="an-tete"><strong class="an-mail"><?= e($ct['nom']) ?></strong><span class="aide">ajouté le <?= e(dfr((string) $ct['cree_le'])) ?></span></div>
+            <div class="an-tete"><strong class="an-mail"><?= e($ct['nom']) ?></strong><span class="aide"><?= ($ct['mail'] ?? '') !== '' ? e($ct['mail']) . ' · ' : 'pas de mail · ' ?>ajouté le <?= e(dfr((string) $ct['cree_le'])) ?></span></div>
             <div class="an-actions">
                 <a class="btn btn-petit" href="<?= e($lienC) ?>" target="_blank" rel="noopener"><?= icon('eye') ?> Voir</a>
                 <button type="button" class="btn btn-petit" data-copier="<?= e($lienC) ?>">Copier le lien</button>
+                <?php if (($ct['mail'] ?? '') !== ''): ?><form method="post" action="<?= e(url('/sections/controleurs/envoyer')) ?>" data-confirmer="Envoyer son lien à <?= e($ct['nom']) ?> (<?= e($ct['mail']) ?>) ?"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $ct['id'] ?>"><button class="btn btn-petit" type="submit"><?= icon('mail') ?> Envoyer le lien</button></form><?php endif; ?>
                 <form method="post" action="<?= e(url('/sections/controleurs')) ?>" data-confirmer="Créer un nouveau lien pour <?= e($ct['nom']) ?> ? L'ancien ne fonctionnera plus."><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $ct['id'] ?>"><button class="btn btn-petit" type="submit" name="action" value="lien">Changer le lien</button></form>
                 <form method="post" action="<?= e(url('/sections/controleurs')) ?>" data-confirmer="Supprimer <?= e($ct['nom']) ?> ? Son lien ne fonctionnera plus."><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $ct['id'] ?>"><button class="btn btn-petit" type="submit" name="action" value="supprimer">Supprimer</button></form>
             </div>
+            <form method="post" action="<?= e(url('/sections/controleurs')) ?>" class="ligne-reglage">
+                <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $ct['id'] ?>">
+                <label>Mail <input type="email" name="mail" maxlength="150" value="<?= e((string) ($ct['mail'] ?? '')) ?>" placeholder="adresse@exemple.fr" autocomplete="off"></label>
+                <button class="btn btn-petit" type="submit" name="action" value="mail">Enregistrer</button>
+            </form>
         </li>
     <?php endforeach; ?>
     </ul>
+    <?php $avecMail = count(array_filter($controleurs, static fn ($c) => ($c['mail'] ?? '') !== '')); ?>
+    <?php if ($avecMail > 1): ?>
+    <form method="post" action="<?= e(url('/sections/controleurs/envoyer')) ?>" data-confirmer="Envoyer son lien à chacun des <?= $avecMail ?> contrôleurs qui ont un mail ?">
+        <?= csrf_field() ?><button class="btn btn-petit" type="submit"><?= icon('mail') ?> Envoyer leur lien à tous les contrôleurs (<?= $avecMail ?>)</button>
+    </form>
+    <?php endif; ?>
     <?php endif; ?>
     <form method="post" action="<?= e(url('/sections/controleurs')) ?>" class="ligne-reglage">
         <?= csrf_field() ?>
         <label>Nouveau contrôleur <input type="text" name="nom" maxlength="100" placeholder="Prénom Nom" required></label>
+        <label>Mail <input type="email" name="mail" maxlength="150" placeholder="facultatif" autocomplete="off"></label>
         <button class="btn btn-petit" type="submit" name="action" value="creer"><?= icon('user-plus') ?> Ajouter</button>
     </form>
 </section>

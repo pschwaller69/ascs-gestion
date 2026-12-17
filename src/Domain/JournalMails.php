@@ -17,7 +17,7 @@ final class JournalMails
         'facture' => 'Factures',
         'demande' => 'Confirmations des demandes en ligne',
         'devis' => 'Devis coupon et autres mails d\'une inscription',
-        'animateurs' => 'Liens des animateurs',
+        'animateurs' => 'Liens des animateurs et contrôleurs',
         'caution' => 'Rappels des chèques de caution',
         'bureau' => 'Tâches du bureau',
         'mailing' => 'Mailings',

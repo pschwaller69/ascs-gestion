@@ -3,6 +3,14 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.40.0
+
+- Pages des animateurs, des cours et des contrôleurs installables sur le téléphone (demande de Patrick du 17/12/2026) : bandeau « Installer sur votre téléphone » en haut de la liste. Android (Chrome, Edge, Samsung) : bouton « Installer » qui ouvre la fenêtre d'installation du téléphone ; iPhone/iPad : explications (Partager > Sur l'écran d'accueil) ; autres navigateurs : explications par le menu. Rien sur ordinateur ni une fois installée ; « Plus tard » masque le bandeau 14 jours.
+- Chaque lien a son propre manifeste (`/animateur/<jeton>/manifeste`, `/presence/<jeton>/manifeste`, `/controle/<jeton>/manifeste`) : l'application installée s'ouvre directement sur la page de l'animateur (« Mes cours »), du cours ou du contrôleur, jamais sur le bureau. Lien changé par le bureau : l'ancienne icône ouvre « Lien inconnu », il faut réinstaller depuis le nouveau lien.
+- Contrôleurs : mail facultatif (à la création ou ensuite, Par section > Contrôleurs), bouton « Envoyer le lien » pour chacun et « Envoyer leur lien à tous les contrôleurs ». Mail « Liste de présence – contrôle des inscriptions », compté dans Mail > Mails envoyés sous « Liens des animateurs et contrôleurs ». Nouvelle table controleur_mail, gardée à l'effacement des données. Essai possible avec un compte de test (mail redirigé).
+- Mails des liens (animateurs, cours, contrôleurs) : une ligne signale le bouton « Installer ».
+- Page « Pas de connexion » : « Réessayer » recharge la page demandée (au lieu de l'accueil).
+
 ## 0.39.1
 
 - Correction : « Modifier » et « Supprimer » d'une réduction par période répondaient « Page introuvable » (le routeur n'accepte que des chiffres dans {id}, les réductions ont un identifiant en lettres et chiffres). Vérifié sur un serveur de test avec un compte du bureau : affichage, modification et suppression.

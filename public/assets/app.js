@@ -317,6 +317,62 @@
     });
 }());
 
+// Pages des animateurs et contrôleurs : bouton « Installer sur votre téléphone »
+// Android / Chrome / Edge : vraie fenêtre d'installation (beforeinstallprompt) ; iPhone : explications (Partager > Sur l'écran d'accueil).
+(function () {
+    'use strict';
+    var bloc = document.getElementById('installer');
+    if (!bloc) { return; }
+    var installee = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    if (installee) { return; }
+    var CLE = 'ascs-installer-plus-tard';
+    try {
+        var t = parseInt(window.localStorage.getItem(CLE) || '0', 10);
+        if (t && Date.now() - t < 14 * 86400000) { return; }
+    } catch (e) { /* stockage indisponible : on affiche quand même */ }
+    var ua = navigator.userAgent || '';
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var mobile = ios || /Android|Mobi/i.test(ua);
+    var bouton = document.getElementById('installer-bouton');
+    var aideIos = document.getElementById('installer-ios');
+    var aideAndroid = document.getElementById('installer-android');
+    var invite = null;
+    var montrer = function () { bloc.hidden = false; };
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        invite = e;
+        aideAndroid.hidden = true;
+        montrer();
+    });
+    window.addEventListener('appinstalled', function () { bloc.hidden = true; });
+    if (ios) {
+        montrer();
+    } else if (mobile) {
+        // Navigateur sans fenêtre d'installation (Firefox, certains Samsung…) : explications par le menu
+        window.setTimeout(function () { if (!invite) { montrer(); } }, 2500);
+    }
+
+    bouton.addEventListener('click', function () {
+        if (invite) {
+            invite.prompt();
+            invite.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { bloc.hidden = true; } invite = null; });
+            return;
+        }
+        // L'iPhone installe l'adresse affichée : on revient à l'adresse de départ (sans date ni cours choisis)
+        var depart = bloc.getAttribute('data-depart');
+        if (depart && window.history && window.history.replaceState && window.location.pathname + window.location.search !== depart) {
+            try { window.history.replaceState(null, '', depart); } catch (e) { /* sans effet */ }
+        }
+        (ios ? aideIos : aideAndroid).hidden = false;
+        bouton.hidden = true;
+    });
+    document.getElementById('installer-plus-tard').addEventListener('click', function () {
+        bloc.hidden = true;
+        try { window.localStorage.setItem(CLE, String(Date.now())); } catch (e) { /* sans effet */ }
+    });
+}());
+
 // Liste de présence : compteur des présents en direct
 (function () {
     'use strict';

@@ -494,6 +494,11 @@ final class Schema
                 'pk' => ['id'],
                 'unique' => [['jeton']],
             ],
+            // Mail d'un contrôleur, pour lui envoyer son lien (table à part : pas de colonne ajoutée à une table existante)
+            'controleur_mail' => [
+                'cols' => ['controleur_id' => 'int', 'mail' => 'str:150'],
+                'pk' => ['controleur_id'],
+            ],
             // Lien personnel d'un animateur (repéré par son mail) : tous ses cours sur une page
             'animateur' => [
                 'cols' => ['id' => 'auto', 'mail' => 'str:150', 'jeton' => 'uuid', 'cree_le' => 'datetime'],

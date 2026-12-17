@@ -139,6 +139,7 @@ final class SectionController
         $texte = "Bonjour,\n\nVoici votre lien pour la liste de présence de vos cours :\n" . $cours . "\n\n" . $lien
             . "\n\nIl s'ouvre sur téléphone, sans mot de passe. Un onglet par cours : cochez les présents à chaque séance puis enregistrez."
             . " Vous pouvez aussi appeler ou envoyer un SMS à un adhérent, prévenir tout le cours par SMS (un retard, une annulation) et changer un adhérent de cours."
+            . "\nSur la page, le bouton « Installer » met la liste sur l'écran d'accueil du téléphone."
             . "\nCe lien est personnel, merci de ne pas le transmettre.\n\nMerci,\n" . ($r['association'] ?: 'ASCS');
         $e = (new Envoi($this->app->pdo))->envoyer($r['expediteur'], $r['association'] ?: 'ASCS', $a['mail'],
             'Vos listes de présence', $texte, [], null, (string) ($this->app->user['email'] ?? ''));
@@ -155,7 +156,8 @@ final class SectionController
         $r = (new Reglages($this->app->pdo))->tous();
         $lien = App::urlAbsolue('/presence/' . $s['presence_token']);
         $texte = "Bonjour,\n\nVoici le lien de la liste de présence de la section " . $s['titre'] . " :\n" . $lien
-            . "\n\nIl s'ouvre sur téléphone, sans mot de passe : cochez les présents à chaque séance puis enregistrez.\nCe lien est personnel, merci de ne pas le transmettre.\n\nMerci,\n" . ($r['association'] ?: 'ASCS');
+            . "\n\nIl s'ouvre sur téléphone, sans mot de passe : cochez les présents à chaque séance puis enregistrez."
+            . "\nSur la page, le bouton « Installer » met la liste sur l'écran d'accueil du téléphone.\nCe lien est personnel, merci de ne pas le transmettre.\n\nMerci,\n" . ($r['association'] ?: 'ASCS');
         $erreurs = [];
         foreach ($mails as $m) {
             $e = (new Envoi($this->app->pdo))->envoyer($r['expediteur'], $r['association'] ?: 'ASCS', $m,
@@ -251,12 +253,17 @@ final class SectionController
         $id = (int) ($_POST['id'] ?? 0);
         switch ($_POST['action'] ?? '') {
             case 'creer':
-                $err = $c->creer((string) ($_POST['nom'] ?? ''));
-                $this->app->flash($err ? 'erreur' : 'ok', $err ?? 'Contrôleur ajouté : copiez son lien et envoyez-le-lui.');
+                $err = $c->creer((string) ($_POST['nom'] ?? ''), (string) ($_POST['mail'] ?? ''));
+                $this->app->flash($err ? 'erreur' : 'ok', $err ?? (trim((string) ($_POST['mail'] ?? '')) !== ''
+                    ? 'Contrôleur ajouté : « Envoyer le lien » lui envoie son lien par mail.' : 'Contrôleur ajouté : copiez son lien et envoyez-le-lui (ou indiquez son mail).'));
+                break;
+            case 'mail':
+                $err = $c->definirMail($id, (string) ($_POST['mail'] ?? ''));
+                $this->app->flash($err ? 'erreur' : 'ok', $err ?? 'Mail du contrôleur enregistré.');
                 break;
             case 'lien':
                 $c->nouveauJeton($id);
-                $this->app->flash('ok', 'Nouveau lien créé : l\'ancien ne fonctionne plus.');
+                $this->app->flash('ok', 'Nouveau lien créé : l\'ancien ne fonctionne plus. Envoyez-lui le nouveau.');
                 break;
             case 'supprimer':
                 $c->supprimer($id);
@@ -264,6 +271,51 @@ final class SectionController
                 break;
         }
         $this->app->redirect('/sections#controleurs');
+    }
+
+    /** Envoie son lien à un contrôleur (id) ou à tous ceux qui ont un mail (sans id). */
+    public function envoyerControleurs(array $p): void
+    {
+        $c = new \Ascs\Domain\Controleurs($this->app->pdo);
+        $id = (int) ($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $ct = $c->un($id);
+            $this->app->flash(...($ct ? $this->envoyerControleur($ct) : ['erreur', 'Contrôleur introuvable.']));
+            $this->app->redirect('/sections#controleurs');
+        }
+        $ok = 0;
+        $ko = [];
+        $sans = [];
+        foreach ($c->liste() as $ct) {
+            if (trim((string) ($ct['mail'] ?? '')) === '') {
+                $sans[] = $ct['nom'];
+                continue;
+            }
+            [$type, $msg] = $this->envoyerControleur($ct);
+            $type === 'ok' ? $ok++ : $ko[] = $ct['nom'] . ' (' . $msg . ')';
+        }
+        $this->app->flash($ko ? 'erreur' : 'ok', sprintf('%d lien(s) envoyé(s) aux contrôleurs.', $ok)
+            . ($sans ? ' Sans mail : ' . implode(', ', $sans) . '.' : '') . ($ko ? ' Échecs : ' . implode(' ; ', $ko) : ''));
+        $this->app->redirect('/sections#controleurs');
+    }
+
+    /** @return array{0:string,1:string} */
+    private function envoyerControleur(array $ct): array
+    {
+        $mail = trim((string) ($ct['mail'] ?? ''));
+        if ($mail === '') {
+            return ['erreur', 'Pas de mail pour ' . $ct['nom'] . ' : indiquez-le d\'abord.'];
+        }
+        $r = (new Reglages($this->app->pdo))->tous();
+        $lien = App::urlAbsolue('/controle/' . $ct['jeton']);
+        $texte = 'Bonjour ' . $ct['nom'] . ",\n\nVoici votre lien pour contrôler les inscriptions aux cours :\n" . $lien
+            . "\n\nIl s'ouvre sur téléphone, sans mot de passe. Les cours de la saison sont rangés par jour, en commençant par aujourd'hui :"
+            . " ouvrez celui où vous passez pour voir les inscrits, et notez une personne non inscrite pour que le bureau la relance."
+            . "\nSur la page, le bouton « Installer » met la liste sur l'écran d'accueil du téléphone."
+            . "\nCe lien est personnel, merci de ne pas le transmettre.\n\nMerci,\n" . ($r['association'] ?: 'ASCS');
+        $e = (new Envoi($this->app->pdo))->envoyer($r['expediteur'], $r['association'] ?: 'ASCS', $mail,
+            'Liste de présence – contrôle des inscriptions', $texte, [], null, (string) ($this->app->user['email'] ?? ''));
+        return $e ? ['erreur', $e] : ['ok', 'Lien envoyé à ' . $ct['nom'] . ' (' . $mail . ').'];
     }
 
     /* ---------- Activités arrêtées ---------- */

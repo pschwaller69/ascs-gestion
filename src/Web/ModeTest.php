@@ -35,6 +35,7 @@ final class ModeTest
         '#^/inscriptions/\d+/facture/envoyer$#',
         '#^/sections/\d+/envoyer-lien$#',
         '#^/sections/animateur/envoyer$#',
+        '#^/sections/controleurs/envoyer$#',
         '#^/parametres/facture/essai$#',
         // Formulaires publics (inscription et cours d'essai en ligne), pour les essayer
         '#^/(inscription|essai)$#',

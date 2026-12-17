@@ -178,7 +178,7 @@ final class App
         http_response_code($status);
         $content = $this->capture(dirname(__DIR__, 2) . '/templates/' . $view . '.php', $vars + ['app' => $this]);
         return $this->capture(dirname(__DIR__, 2) . '/templates/layout_public.php', [
-            'content' => $content, 'title' => $title, 'version' => Ribbon::version(),
+            'content' => $content, 'title' => $title, 'version' => Ribbon::version(), 'pwa' => $vars['pwa'] ?? null,
         ]);
     }
 
