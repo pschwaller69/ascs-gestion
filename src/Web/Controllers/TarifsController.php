@@ -53,6 +53,31 @@ final class TarifsController
         $this->app->redirect('/parametres/tarifs');
     }
 
+    /** Feuille A4 des tarifs : extérieurs / Rillieux, normaux et avec une réduction par période. */
+    public function imprimer(array $p): string
+    {
+        $g = new \Ascs\Domain\GrilleTarifs($this->app->pdo);
+        $saison = $g->saison();
+        $red = $g->reductions($saison);
+        $choixRed = (string) ($_GET['reduction'] ?? ($red['defaut']['id'] ?? ''));
+        $reduction = null;
+        foreach ($red['liste'] as $x) {
+            if ($x['id'] === $choixRed) {
+                $reduction = $x;
+            }
+        }
+        $choix = ($_GET['activites'] ?? '') === 'saison' ? 'saison' : 'ouvertes';
+        $groupes = $g->groupes($saison, $reduction, $choix);
+        if (!$groupes && !isset($_GET['activites'])) {
+            $choix = 'saison'; // rien d'ouvert en ligne : activités de la saison
+            $groupes = $g->groupes($saison, $reduction, $choix);
+        }
+        return $this->app->renderPublic('parametres/tarifs_imprimer', [
+            'saison' => $saison, 'frais' => (new ResultatSections($this->app->pdo))->frais($saison['id']),
+            'reductions' => $red['liste'], 'reduction' => $reduction, 'choix' => $choix, 'groupes' => $groupes,
+        ], 'Tarifs ' . $saison['titre']);
+    }
+
     public function frais(array $p): void
     {
         $rs = new ResultatSections($this->app->pdo);

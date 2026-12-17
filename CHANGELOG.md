@@ -3,6 +3,14 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.36.0
+
+- Feuille des tarifs à imprimer sur une page A4 (demande de Patrick du 17/12/2026) : Paramétrage > Tarifs et réductions > « Feuille des tarifs (A4) ».
+  - Par activité, regroupées par famille (Sport, Culture…) : horaires, tarif Rillieux et tarif extérieurs, puis les deux mêmes avec la réduction choisie (ex. « Dès le 01/01/2027 −35 % »). Jogging, marche : « pour tous » ; cartes de séances et activités exclues de la réduction : « pas de réduction ».
+  - Montants calculés comme sur le formulaire d'inscription (−10 € Rillieux, réduction hors adhésion et frais de dossier, arrondi à l'euro inférieur) ; adhésion et frais de dossier de la saison rappelés en pied de page.
+  - Au choix (non imprimé) : la réduction (par défaut celle en cours, sinon la prochaine de la saison ; ou aucune) et les activités (ouvertes à l'inscription en ligne, ou avec des inscrits cette saison). Sans bénévole, conseil d'administration, cours d'essai ni activités arrêtées. Le texte se resserre au-delà de 26 activités pour tenir sur une page.
+- Test `tests/tarifs.php` : 11 contrôles.
+
 ## 0.35.1
 
 - Correction d'affichage (adhésion HelloAsso, et toutes les fiches en deux colonnes) : un intitulé long (« Cours choisi (jour) - info obligatoire… ») ou une adresse web sans espace élargissait le tableau du reçu, qui passait sous le bloc Validation et le poussait hors de l'écran. Les tableaux d'informations gardent maintenant la largeur de leur colonne (intitulés sur plusieurs lignes, longues adresses coupées).

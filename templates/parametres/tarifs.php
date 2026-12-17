@@ -1,5 +1,6 @@
 <?php /** @var array $saisons @var array $reductions @var ?array $red @var array $err @var array $sections @var array $exclues @var array $v @var ?array $enCours */ ?>
-<div class="titre-page"><h1>Tarifs et réductions</h1></div>
+<div class="titre-page"><h1>Tarifs et réductions</h1>
+    <a class="btn btn-principal" href="<?= e(url('/parametres/tarifs/imprimer')) ?>" target="_blank" rel="noopener"><?= icon('file') ?> Feuille des tarifs (A4)</a></div>
 <p class="contexte">Le tarif d'une section (Paramétrage &gt; Sections) est le tarif extérieur, adhésion et frais de dossier compris. Habitants de Rillieux : −10 € (sauf jogging, marche, bénévole, CA). Pendant une période de réduction, le pourcentage s'applique au tarif <strong>hors adhésion et frais de dossier</strong>, arrondi à l'euro inférieur. Seul le montant proposé change (bureau, demandes en ligne, formulaire public) : les inscriptions déjà saisies ne bougent pas.</p>
 
 <h2 id="frais">Adhésion et frais de dossier</h2>

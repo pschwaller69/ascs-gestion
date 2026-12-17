@@ -115,6 +115,7 @@ $router->get('/inscriptions/{id}/facture', [FactureController::class, 'pdf']);
 $router->get('/inscriptions/{id}/devis-coupon', [Ascs\Web\Controllers\CouponController::class, 'pdf']);
 $router->post('/inscriptions/{id}/devis-coupon/envoyer', [Ascs\Web\Controllers\CouponController::class, 'envoyer']);
 $router->get('/parametres/tarifs', [Ascs\Web\Controllers\TarifsController::class, 'index']);
+$router->get('/parametres/tarifs/imprimer', [Ascs\Web\Controllers\TarifsController::class, 'imprimer']);
 $router->post('/parametres/tarifs/frais', [Ascs\Web\Controllers\TarifsController::class, 'frais']);
 $router->post('/parametres/tarifs/reductions', [Ascs\Web\Controllers\TarifsController::class, 'enregistrer']);
 $router->get('/parametres/tarifs/reductions/{id}', [Ascs\Web\Controllers\TarifsController::class, 'modifier']);

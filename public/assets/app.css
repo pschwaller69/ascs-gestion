@@ -664,3 +664,38 @@ input, select, textarea { max-width: 100%; }
 .seuils-pieces p { margin: .2rem 0; }
 /* Classement des justificatifs (0.29.0) */
 .champ-large { width: 100%; min-width: 16rem; }
+
+/* Feuille des tarifs (Paramétrage > Tarifs et réductions > Feuille des tarifs) : une page A4 */
+.feuille-reglages { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem 1rem; margin-bottom: 1rem; }
+.feuille-reglages label { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+.feuille-tarifs { max-width: 190mm; margin: 0 auto; background: #fff; color: #111; font-size: 10pt; }
+.feuille-tarifs header { text-align: center; margin-bottom: 4mm; }
+.feuille-tarifs h1 { font-size: 18pt; margin: 0 0 1mm; }
+.feuille-tarifs .asso { margin: 0; font-size: 9pt; color: #555; letter-spacing: .03em; }
+.feuille-tarifs .bandeau-reduction { display: inline-block; margin: 1mm 0 0; padding: 1.5mm 4mm; border: 1.5px solid var(--teal, #0f766e); border-radius: 3mm; color: var(--teal, #0f766e); font-size: 11pt; }
+.table-tarifs { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.table-tarifs col.c-act { width: 32%; } .table-tarifs col.c-cre { width: auto; } .table-tarifs col.c-px { width: 10.5%; }
+.table-tarifs th, .table-tarifs td { border: 1px solid #c9d3d2; padding: 1mm 1.6mm; vertical-align: middle; overflow-wrap: anywhere; }
+.table-tarifs thead th { background: #eef3f2; font-size: 9pt; text-align: center; white-space: normal; }
+.table-tarifs .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table-tarifs td[colspan].num { text-align: center; }
+.table-tarifs tr.famille th { background: #dfeae8; text-align: left; font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; }
+.table-tarifs .col-red { background: #fff6e0; }
+.table-tarifs thead .col-red { background: #fde9b8; }
+.table-tarifs .horaires { font-size: 8.5pt; color: #444; }
+.table-tarifs .note { font-size: 7.5pt; color: #555; font-weight: normal; }
+.table-tarifs .sans { font-size: 8pt; color: #666; font-style: italic; }
+.table-tarifs tr { break-inside: avoid; }
+.feuille-tarifs .notes { margin-top: 3mm; font-size: 8.5pt; color: #333; }
+.feuille-tarifs .notes p { margin: 0 0 1mm; }
+.feuille-tarifs.serree, .feuille-tarifs.tres-serree { font-size: 8.5pt; }
+.feuille-tarifs.serree .table-tarifs th, .feuille-tarifs.serree .table-tarifs td { padding: .6mm 1.2mm; }
+.feuille-tarifs.tres-serree { font-size: 7.5pt; }
+.feuille-tarifs.tres-serree .table-tarifs th, .feuille-tarifs.tres-serree .table-tarifs td { padding: .3mm 1mm; }
+.feuille-tarifs.serree .horaires, .feuille-tarifs.tres-serree .horaires { font-size: 7.5pt; }
+.feuille-tarifs.serree h1, .feuille-tarifs.tres-serree h1 { font-size: 15pt; }
+@media print {
+    @page { size: A4; margin: 10mm; }
+    .feuille-tarifs { max-width: none; }
+    .table-tarifs thead th, .table-tarifs tr.famille th, .table-tarifs .col-red { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
