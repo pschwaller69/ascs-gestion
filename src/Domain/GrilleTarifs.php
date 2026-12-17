@@ -72,8 +72,8 @@ final class GrilleTarifs
         $groupes = [];
         foreach ($lignes as $s) {
             $titre = (string) $s['titre'];
-            $ext = Tarifs::montant((float) $s['montant'], $titre, false);
-            $ril = Tarifs::montant((float) $s['montant'], $titre, true);
+            $ext = Tarifs::montant((float) $s['montant'], $titre, false, (int) $s['id']);
+            $ril = Tarifs::montant((float) $s['montant'], $titre, true, (int) $s['id']);
             $l = [
                 'id' => (int) $s['id'], 'titre' => $titre, 'creneaux' => implode(', ', array_map(static fn ($c) => ($jours[(int) $c['jour']] ?? '?')
                     . ($c['heure_debut'] ? ' ' . str_replace(':', 'h', substr((string) $c['heure_debut'], 0, 5)) : ''), $ref->creneaux((int) $s['id']))),

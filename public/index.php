@@ -117,6 +117,7 @@ $router->post('/inscriptions/{id}/devis-coupon/envoyer', [Ascs\Web\Controllers\C
 $router->get('/parametres/tarifs', [Ascs\Web\Controllers\TarifsController::class, 'index']);
 $router->get('/parametres/tarifs/imprimer', [Ascs\Web\Controllers\TarifsController::class, 'imprimer']);
 $router->post('/parametres/tarifs/frais', [Ascs\Web\Controllers\TarifsController::class, 'frais']);
+$router->post('/parametres/tarifs/rillieux', [Ascs\Web\Controllers\TarifsController::class, 'rillieux']);
 $router->post('/parametres/tarifs/reductions', [Ascs\Web\Controllers\TarifsController::class, 'enregistrer']);
 $router->get('/parametres/tarifs/reductions/{id}', [Ascs\Web\Controllers\TarifsController::class, 'modifier']);
 $router->post('/parametres/tarifs/reductions/{id}', [Ascs\Web\Controllers\TarifsController::class, 'enregistrer']);

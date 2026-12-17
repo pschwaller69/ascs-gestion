@@ -94,6 +94,17 @@ final class TarifsController
         $this->app->redirect('/parametres/tarifs#frais');
     }
 
+    public function rillieux(array $p): void
+    {
+        $ids = array_map('intval', (array) ($_POST['sans_rillieux'] ?? []));
+        // Les sections non affichées (arrêtées, essais) gardent leur réglage
+        $affichees = array_map('intval', (array) ($_POST['affichees'] ?? []));
+        $garder = array_diff(\Ascs\Domain\Tarifs::sansRillieux($this->app->pdo), $affichees);
+        \Ascs\Domain\Tarifs::enregistrerSansRillieux($this->app->pdo, array_merge($ids, $garder));
+        $this->app->flash('ok', 'Sections sans réduction Rillieux enregistrées.');
+        $this->app->redirect('/parametres/tarifs#rillieux');
+    }
+
     private function page(?array $red, array $err, array $post, int $status = 200): string
     {
         $pdo = $this->app->pdo;
@@ -116,6 +127,7 @@ final class TarifsController
                 'pourcentage' => (string) ($post['pourcentage'] ?? (isset($red['pourcentage']) ? Reductions::pct($red['pourcentage']) : '')),
             ],
             'enCours' => $this->r->active(null),
+            'sansRillieux' => \Ascs\Domain\Tarifs::sansRillieux($pdo),
         ], 'Tarifs et réductions', 'parametrage', $status);
     }
 }

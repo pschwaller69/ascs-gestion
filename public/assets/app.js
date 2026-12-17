@@ -448,7 +448,7 @@
         tot.appendChild(document.createTextNode('Reste à régler : ')); var s = document.createElement('strong'); s.textContent = euros(reste); tot.appendChild(s);
         recap.appendChild(tot);
         var note = document.createElement('p'); note.className = 'aide';
-        note.textContent = (rill ? 'Tarif habitant de Rillieux (10 € de réduction, sauf jogging et marche). ' : 'Tarif extérieur : les habitants de Rillieux ont 10 € de réduction (sauf jogging et marche). ')
+        note.textContent = (rill ? 'Tarif habitant de Rillieux (10 € de réduction sur la plupart des activités). ' : 'Tarif extérieur : les habitants de Rillieux ont 10 € de réduction sur la plupart des activités. ')
             + 'Montant indicatif, confirmé par le bureau.';
         recap.appendChild(note);
     };

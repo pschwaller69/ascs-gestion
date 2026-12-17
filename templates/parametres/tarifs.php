@@ -1,7 +1,7 @@
 <?php /** @var array $saisons @var array $reductions @var ?array $red @var array $err @var array $sections @var array $exclues @var array $v @var ?array $enCours */ ?>
 <div class="titre-page"><h1>Tarifs et réductions</h1>
     <a class="btn btn-principal" href="<?= e(url('/parametres/tarifs/imprimer')) ?>" target="_blank" rel="noopener"><?= icon('file') ?> Feuille des tarifs (A4)</a></div>
-<p class="contexte">Le tarif d'une section (Paramétrage &gt; Sections) est le tarif extérieur, adhésion et frais de dossier compris. Habitants de Rillieux : −10 € (sauf jogging, marche, bénévole, CA). Pendant une période de réduction, le pourcentage s'applique au tarif <strong>hors adhésion et frais de dossier</strong>, arrondi à l'euro inférieur. Seul le montant proposé change (bureau, demandes en ligne, formulaire public) : les inscriptions déjà saisies ne bougent pas.</p>
+<p class="contexte">Le tarif d'une section (Paramétrage &gt; Sections) est le tarif extérieur, adhésion et frais de dossier compris. Habitants de Rillieux : −10 €, sauf les sections cochées ci-dessous. Pendant une période de réduction, le pourcentage s'applique au tarif <strong>hors adhésion et frais de dossier</strong>, arrondi à l'euro inférieur. Seul le montant proposé change (bureau, demandes en ligne, formulaire public) : les inscriptions déjà saisies ne bougent pas.</p>
 
 <h2 id="frais">Adhésion et frais de dossier</h2>
 <form method="post" action="<?= e(url('/parametres/tarifs/frais')) ?>" class="fiche">
@@ -19,6 +19,19 @@
     </table></div>
     <p class="aide">Servent aussi au résultat par section (frais reversés au fonctionnement) et à l'export du comptable.</p>
     <div class="actions"><button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer les frais</button></div>
+</form>
+
+<h2 id="rillieux">Réduction Rillieux (−10 €)</h2>
+<form method="post" action="<?= e(url('/parametres/tarifs/rillieux')) ?>" class="fiche">
+    <?= csrf_field() ?>
+    <fieldset>
+        <legend>Même tarif pour tous (pas de réduction pour les habitants de Rillieux)</legend>
+        <p class="aide">Un tarif de 10 € ou moins (séance à l'unité…) n'est jamais réduit.</p>
+        <div class="liste-coches">
+        <?php foreach ($sections as $s): ?><input type="hidden" name="affichees[]" value="<?= (int) $s['id'] ?>"><?= coche($s['titre'] . ' (' . money($s['montant']) . ')', 'sans_rillieux[]', in_array((int) $s['id'], $sansRillieux, true), (string) $s['id']) ?><?php endforeach; ?>
+        </div>
+    </fieldset>
+    <div class="actions"><button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer</button></div>
 </form>
 
 <h2 id="reductions">Réductions par période</h2>

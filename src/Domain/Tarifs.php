@@ -5,7 +5,8 @@ namespace Ascs\Domain;
 
 /**
  * Tarifs : le tarif enregistré sur la section est celui des extérieurs.
- * Les habitants de Rillieux-la-Pape ont 10 € de réduction, sauf pour le jogging, la marche, le bénévolat et le conseil d'administration (même tarif pour tous).
+ * Les habitants de Rillieux-la-Pape ont 10 € de réduction, sauf les sections cochées « même tarif pour tous » dans Paramétrage > Tarifs et réductions
+ * (par défaut : jogging, marche, J'adore chanter, bénévole, conseil d'administration).
  */
 final class Tarifs
 {
@@ -19,19 +20,65 @@ final class Tarifs
         return $cp === '69140' || str_contains($v, 'rillieux') || str_contains($v, 'crepieux');
     }
 
-    /** Sections sans réduction Rillieux : jogging, marche, bénévole et conseil d'administration (même tarif pour tous). */
-    public static function sansReduction(string $titreSection): bool
+    public const CLE_SANS_RILLIEUX = 'sans_reduction_rillieux';
+    /** @var ?list<int> */
+    private static ?array $sansRillieux = null;
+
+    /** Règle par défaut (titre) : jogging, marche, J'adore chanter / chorale, bénévole, conseil d'administration. */
+    public static function sansReductionParDefaut(string $titreSection): bool
     {
         $t = DuplicateFinder::norm($titreSection);
-        return str_contains($t, 'jogging') || str_contains($t, 'marche') || str_contains($t, 'benevole') || (str_contains($t, 'conseil') && str_contains($t, 'administration'));
+        return str_contains($t, 'jogging') || str_contains($t, 'marche') || str_contains($t, 'chanter') || str_contains($t, 'chorale')
+            || str_contains($t, 'benevole') || (str_contains($t, 'conseil') && str_contains($t, 'administration'));
     }
 
-    public static function montant(float $tarifSection, string $titreSection, bool $rillieux): float
+    /**
+     * Sections sans réduction Rillieux (même tarif pour tous) : réglées dans Paramétrage > Tarifs et réductions
+     * (paramètre sans_reduction_rillieux), sinon la règle par défaut d'après le titre. @return list<int>
+     */
+    public static function sansRillieux(\PDO $pdo): array
     {
-        if (!$rillieux || $tarifSection <= 0 || self::sansReduction($titreSection)) {
+        if (self::$sansRillieux === null) {
+            $v = \Ascs\Parametres::get($pdo, self::CLE_SANS_RILLIEUX);
+            if ($v !== null) {
+                self::$sansRillieux = array_values(array_map('intval', json_decode($v, true) ?: []));
+            } else {
+                self::$sansRillieux = [];
+                foreach ($pdo->query('SELECT id, titre FROM section')->fetchAll() as $r) {
+                    if (self::sansReductionParDefaut((string) $r['titre'])) {
+                        self::$sansRillieux[] = (int) $r['id'];
+                    }
+                }
+            }
+        }
+        return self::$sansRillieux;
+    }
+
+    /** @param list<int> $ids */
+    public static function enregistrerSansRillieux(\PDO $pdo, array $ids): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids);
+        \Ascs\Parametres::set($pdo, self::CLE_SANS_RILLIEUX, json_encode($ids));
+        self::$sansRillieux = null;
+    }
+
+    /** Section sans réduction Rillieux : d'après le réglage si on connaît la section, sinon d'après le titre. */
+    public static function sansReduction(string $titreSection, ?int $sectionId = null): bool
+    {
+        if ($sectionId !== null && $sectionId > 0) {
+            return in_array($sectionId, self::sansRillieux(\Ascs\Db::partagee()), true);
+        }
+        return self::sansReductionParDefaut($titreSection);
+    }
+
+    /** Tarif de la personne. Un tarif inférieur ou égal à la réduction (séance à 5 €…) n'est jamais réduit. */
+    public static function montant(float $tarifSection, string $titreSection, bool $rillieux, ?int $sectionId = null): float
+    {
+        if (!$rillieux || $tarifSection <= self::REDUCTION_RILLIEUX || self::sansReduction($titreSection, $sectionId)) {
             return $tarifSection;
         }
-        return max(0.0, $tarifSection - self::REDUCTION_RILLIEUX);
+        return $tarifSection - self::REDUCTION_RILLIEUX;
     }
 
     /**
@@ -40,7 +87,7 @@ final class Tarifs
      */
     public static function propose(\PDO $pdo, array $section, bool $rillieux, ?string $date = null, ?int $saisonId = null): float
     {
-        $normal = self::montant((float) $section['montant'], (string) $section['titre'], $rillieux);
+        $normal = self::montant((float) $section['montant'], (string) $section['titre'], $rillieux, isset($section['id']) ? (int) $section['id'] : null);
         return Reductions::pour($pdo)->montant($normal, (int) $section['id'], $rillieux, $date, $saisonId);
     }
 }
