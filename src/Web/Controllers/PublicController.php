@@ -32,7 +32,9 @@ final class PublicController
             'remarques' => '', 'sections' => [], 'section' => '', 'date_essai' => '', 'consentement' => '',
             // bulletin d'inscription
             'telephone2' => '', 'attestation_ce' => '', 'canaux' => [], 'canal_autre' => '', 'assurance' => '', 'assurance_option' => '',
-            'moyens' => [], 'nb_cheques' => '1', 'aides' => [], 'code_pass_sport' => '', 'carte_region_code' => '', 'soussigne' => '', 'reglement_lu' => '', 'fait_a' => ''];
+            'moyens' => [], 'nb_cheques' => '1', 'aides' => [], 'code_pass_sport' => '', 'carte_region_code' => '', 'soussigne' => '', 'reglement_lu' => '', 'fait_a' => '',
+            // ancien adhérent retrouvé (coordonnées reprises de la fiche)
+            'reprise' => '', 'coord_changees' => ''];
     }
 
     private function formulaire(string $type, array $saisie, array $err, int $status = 200): string
@@ -50,12 +52,13 @@ final class PublicController
             'horaires' => (new \Ascs\Domain\Bulletin($this->app->pdo))->horairesBureau(),
             'apercu' => $apercu,
             'reinscription' => $type === 'inscription' ? ($_SESSION['reinscription']['prenom'] ?? null) : null,
+            'reprise' => $type === 'inscription' && ($saisie['reprise'] ?? '') === '1' && is_array($_SESSION['reprise'] ?? null),
         ], $type === 'essai' ? 'Cours d\'essai' : 'Inscription', $status);
     }
 
     public function inscription(array $p): string
     {
-        unset($_SESSION['reinscription']);
+        unset($_SESSION['reinscription'], $_SESSION['reprise']);
         $s = $this->vide();
         if (isset($_GET['section']) && ctype_digit((string) $_GET['section'])) {
             $s['sections'] = [(string) $_GET['section']];
@@ -86,6 +89,32 @@ final class PublicController
         return $this->formulaire('essai', $s, []);
     }
 
+    /**
+     * Recherche de la fiche d'un ancien adhérent (nom, prénom, date de naissance), en JSON. Ne renvoie jamais de coordonnées :
+     * seulement le prénom tapé, si la personne est mineure et si elle habite Rillieux (pour le prix affiché).
+     */
+    public function reprise(array $p): never
+    {
+        $ip = Auth::ip();
+        $r = new \Ascs\Domain\Reprise($this->app->pdo);
+        if (!$this->el->ouvert('inscription') && !$this->apercu('inscription')) {
+            $this->app->json(['trouve' => false]);
+        }
+        if ($r->tropDeRecherches($ip)) {
+            $this->app->json(['trouve' => false, 'limite' => true]);
+        }
+        $r->noterRecherche($ip);
+        $a = $r->trouver((string) ($_POST['nom'] ?? ''), (string) ($_POST['prenom'] ?? ''), (string) ($_POST['date_naissance'] ?? ''));
+        if (!$a) {
+            unset($_SESSION['reprise']);
+            $this->app->json(['trouve' => false]);
+        }
+        $age = (new \DateTimeImmutable((string) $a['date_naissance']))->diff(new \DateTimeImmutable('today'))->y;
+        $_SESSION['reprise'] = ['id' => (int) $a['id'], 'le' => time(), 'mineur' => $age < 18,
+            'rillieux' => \Ascs\Domain\Tarifs::habitantRillieux($a['ville'] ?? null, $a['code_postal'] ?? null)];
+        $this->app->json(['trouve' => true, 'mineur' => $_SESSION['reprise']['mineur'], 'rillieux' => $_SESSION['reprise']['rillieux']]);
+    }
+
     public function envoyerInscription(array $p): string
     {
         return $this->envoyer('inscription');
@@ -111,11 +140,13 @@ final class PublicController
         if ($this->el->tropDEnvois($ip)) {
             return $this->formulaire($type, $saisie, ['_' => 'Trop de demandes envoyées depuis cette connexion. Réessayez dans une heure, ou adressez-vous au bureau.'], 429);
         }
-        [$d, $err] = $this->el->nettoyer($_POST, $type);
+        // Ancien adhérent retrouvé par nom, prénom et date de naissance : coordonnées non saisies reprises de sa fiche
+        [$post, $repriseId] = $type === 'inscription' ? (new \Ascs\Domain\Reprise($this->app->pdo))->completer($_POST, $_SESSION['reprise'] ?? null) : [$_POST, null];
+        [$d, $err] = $this->el->nettoyer($post, $type);
         $bulletin = new \Ascs\Domain\Bulletin($this->app->pdo);
         $c = null;
         if ($type === 'inscription') {
-            [$c, $e2] = $bulletin->nettoyer($_POST, $d);
+            [$c, $e2] = $bulletin->nettoyer($post, $d);
             $err += $e2;
             [$carte, $e3] = \Ascs\Domain\CartesPass::controler($_FILES, $_POST, $c['aides'] ?? []);
             $err += $e3;
@@ -141,8 +172,10 @@ final class PublicController
             $ri = $_SESSION['reinscription'] ?? null;
             if (is_array($ri) && time() - (int) $ri['le'] < 12 * 3600) {
                 (new \Ascs\Domain\Reinscription($this->app->pdo))->rattacher($demandeId, (int) $ri['id']);
+            } elseif ($repriseId) {
+                (new \Ascs\Domain\Reinscription($this->app->pdo))->rattacher($demandeId, $repriseId);
             }
-            unset($_SESSION['reinscription']);
+            unset($_SESSION['reinscription'], $_SESSION['reprise']);
         }
         // Cours d'essai : validé seul quand la fiche ne fait pas de doute (sinon il attend le bureau dans Demandes)
         $auto = false;

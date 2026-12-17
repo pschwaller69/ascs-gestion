@@ -158,6 +158,51 @@
     });
 }());
 
+// Formulaire d'inscription : ancien adhérent retrouvé par nom, prénom et date de naissance ; ses coordonnées sont reprises
+// côté serveur (jamais envoyées au navigateur) et les champs correspondants sont masqués
+(function () {
+    'use strict';
+    var bloc = document.getElementById('bloc-reprise');
+    var champ = document.getElementById('f_reprise');
+    if (!bloc || !champ) { return; }
+    var form = bloc.closest('form');
+    var changees = form.querySelector('[name="coord_changees"]');
+    var ids = ['f_nom', 'f_prenom', 'f_date_naissance'];
+    var derniere = '', mineur = bloc.getAttribute('data-mineur') === '1';
+    window.ascsRepriseActive = function () { return champ.value === '1' && !(changees && changees.checked); };
+    var appliquer = function () {
+        var actif = window.ascsRepriseActive();
+        bloc.hidden = champ.value !== '1';
+        var m = bloc.querySelector('[data-reprise-mineur]'); if (m) { m.hidden = !mineur; }
+        Array.prototype.forEach.call(form.querySelectorAll('[data-reprise-cache]'), function (el) {
+            if (!el.hasAttribute('data-bloc-parent')) { el.hidden = actif; }
+        });
+        document.dispatchEvent(new Event('ascs:reprise'));
+    };
+    var chercher = function () {
+        var v = ids.map(function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; });
+        if (!v[0] || !v[1] || !/^\d{4}-\d{2}-\d{2}$/.test(v[2])) { return; }
+        var cle = v.join('|').toLowerCase();
+        if (cle === derniere) { return; }
+        derniere = cle;
+        var fd = new FormData();
+        fd.append('_csrf', form.querySelector('[name="_csrf"]').value);
+        fd.append('nom', v[0]); fd.append('prenom', v[1]); fd.append('date_naissance', v[2]);
+        fetch(bloc.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                champ.value = j.trouve ? '1' : '';
+                mineur = !!j.mineur;
+                form.setAttribute('data-reprise-rillieux', j.trouve && j.rillieux ? '1' : '');
+                appliquer();
+            })
+            .catch(function () { champ.value = ''; appliquer(); });
+    };
+    ids.forEach(function (id) { var el = document.getElementById(id); if (el) { el.addEventListener('change', chercher); el.addEventListener('blur', chercher); } });
+    if (changees) { changees.addEventListener('change', appliquer); }
+    appliquer();
+}());
+
 // Formulaire public : le bloc « parent » ne s'affiche que pour un mineur (il reste visible sans JavaScript)
 (function () {
     'use strict';
@@ -165,6 +210,7 @@
     var dn = document.getElementById('f_date_naissance');
     if (!bloc || !dn) { return; }
     var maj = function () {
+        if (window.ascsRepriseActive && window.ascsRepriseActive()) { bloc.hidden = true; return; }
         if (!dn.value) { bloc.hidden = false; return; }
         var n = new Date(dn.value + 'T00:00:00'), a = new Date();
         var age = a.getFullYear() - n.getFullYear() - ((a.getMonth() < n.getMonth() || (a.getMonth() === n.getMonth() && a.getDate() < n.getDate())) ? 1 : 0);
@@ -172,6 +218,7 @@
     };
     dn.addEventListener('change', maj);
     dn.addEventListener('input', maj);
+    document.addEventListener('ascs:reprise', maj);
     maj();
     var resume = document.getElementById('resume-erreurs');
     if (resume) { resume.focus(); }
@@ -369,7 +416,7 @@
         montrer('bloc-carte-region', coche('#aide-pass_region') || coche('#aide-pass_senior'));
         montrer('bloc-option', coche('#ass-oui'));
         // Signature proposée : le parent pour un mineur, sinon l'adhérent (tant qu'elle n'a pas été modifiée à la main)
-        if (signature && (signature.value === '' || signature.value === signatureAuto)) {
+        if (signature && (signature.value === '' || signature.value === signatureAuto) && !(window.ascsRepriseActive && window.ascsRepriseActive() && age !== null && age < 18)) {
             var parent = (val('f_prenom_parent') + ' ' + val('f_nom_parent')).trim();
             var bloc = document.querySelector('[data-bloc-parent]');
             signatureAuto = (bloc && !bloc.hidden && parent) ? parent : (val('f_prenom') + ' ' + val('f_nom')).trim();
@@ -377,6 +424,7 @@
         }
         var cp = val('f_code_postal').replace(/\D/g, ''), ville = norm(val('f_ville'));
         var rill = cp === '69140' || ville.indexOf('rillieux') >= 0 || ville.indexOf('crepieux') >= 0;
+        if (window.ascsRepriseActive && window.ascsRepriseActive() && !cp && !ville) { rill = form.getAttribute('data-reprise-rillieux') === '1'; }
         var total = 0, n = 0;
         var ul = document.createElement('ul');
         Array.prototype.forEach.call(form.querySelectorAll('input[name="sections[]"]:checked'), function (c) {
@@ -405,6 +453,7 @@
         recap.appendChild(note);
     };
     form.addEventListener('change', maj);
+    document.addEventListener('ascs:reprise', maj);
     form.addEventListener('input', function (ev) { if (/^f_(nom|prenom|nom_parent|prenom_parent|code_postal|ville|date_naissance)$/.test(ev.target.id)) { maj(); } });
     maj();
 }());

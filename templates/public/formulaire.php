@@ -1,3 +1,9 @@
+<?php
+// Ancien adhérent retrouvé (nom + prénom + date de naissance) : coordonnées reprises de la fiche, champs masqués
+$champsRepris = ['mail', 'telephone1', 'telephone2', 'adresse', 'code_postal', 'ville', 'nom_parent', 'prenom_parent', 'genre'];
+$repriseActive = !empty($reprise) && ($s['coord_changees'] ?? '') !== '1' && !array_intersect_key($err, array_flip($champsRepris));
+$cache = $repriseActive ? ' hidden' : '';
+?>
 <?php $pdoTarifs = Ascs\Db::connect(); $saisonTarifs = (new Ascs\Domain\EnLigne($pdoTarifs))->saisonId(); $maxCheques = (new Ascs\Domain\Bulletin($pdoTarifs))->maxCheques($saisonTarifs); $reducEnCours = $type === 'essai' ? null : Ascs\Domain\Reductions::pour($pdoTarifs)->active(null); ?>
 <?php
 /** @var string $type @var array $s @var array $err @var array $sections @var array $canaux */
@@ -33,7 +39,7 @@ $coche = static fn (string $k, string $v) => in_array($v, (array) ($s[$k] ?? [])
 <?php if (!$sections): ?>
     <p class="vide">Aucune activité n'est ouverte en ligne pour le moment. Adressez-vous au bureau de l'association.</p>
 <?php else: ?>
-<form method="post" action="<?= e(url($essai ? '/essai' : '/inscription')) ?>" class="form-public" novalidate<?= $essai ? '' : ' enctype="multipart/form-data"' ?>>
+<form method="post" action="<?= e(url($essai ? '/essai' : '/inscription')) ?>" class="form-public" novalidate<?= !empty($reprise) && !empty($_SESSION['reprise']['rillieux']) ? ' data-reprise-rillieux="1"' : '' ?><?= $essai ? '' : ' enctype="multipart/form-data"' ?>>
     <?= csrf_field() ?>
     <div class="piege" aria-hidden="true"><label for="site_web">Ne pas remplir</label><input type="text" id="site_web" name="site_web" tabindex="-1" autocomplete="off"></div>
 
@@ -74,16 +80,23 @@ $coche = static fn (string $k, string $v) => in_array($v, (array) ($s[$k] ?? [])
             <?= champ('Nom', 'nom', $s['nom'], ['required' => true, 'maxlength' => 100, 'autocomplete' => 'family-name', 'error' => $err['nom'] ?? null]) ?>
             <?= champ('Prénom', 'prenom', $s['prenom'], ['required' => true, 'maxlength' => 100, 'autocomplete' => 'given-name', 'error' => $err['prenom'] ?? null]) ?>
             <?= champ('Date de naissance', 'date_naissance', $s['date_naissance'], ['type' => 'date', 'required' => true, 'max' => date('Y-m-d'), 'error' => $err['date_naissance'] ?? null]) ?>
-            <fieldset class="champ groupe-radio<?= isset($err['genre']) ? ' en-erreur' : '' ?>">
+            <fieldset class="champ groupe-radio<?= isset($err['genre']) ? ' en-erreur' : '' ?>" data-reprise-cache<?= $cache ?>>
                 <legend>Genre <span class="oblig">*</span></legend>
                 <label for="genre-0"><input type="radio" id="genre-0" name="genre" value="0"<?= attr($s['genre'] === '0', 'checked') ?>> Femme</label>
                 <label for="genre-1"><input type="radio" id="genre-1" name="genre" value="1"<?= attr($s['genre'] === '1', 'checked') ?>> Homme</label>
                 <?php if (isset($err['genre'])): ?><p class="msg-erreur"><?= e($err['genre']) ?></p><?php endif; ?>
             </fieldset>
         </div>
+        <?php if (!$essai): ?>
+        <input type="hidden" id="f_reprise" name="reprise" value="<?= !empty($reprise) ? '1' : '' ?>">
+        <div id="bloc-reprise" class="flash flash-ok" role="status" data-url="<?= e(url('/inscription/reprise')) ?>" data-mineur="<?= !empty($reprise) && !empty($_SESSION['reprise']['mineur']) ? '1' : '' ?>"<?= !empty($reprise) ? '' : ' hidden' ?>>
+            <p><strong>Nous avons retrouvé votre fiche.</strong> Vos coordonnées (mail, téléphone, adresse<span data-reprise-mineur>, parent</span>) seront reprises : vous n'avez pas à les saisir à nouveau.</p>
+            <?= coche('Mes coordonnées ont changé (ne remplissez que ce qui a changé)', 'coord_changees', ($s['coord_changees'] ?? '') === '1') ?>
+        </div>
+        <?php endif; ?>
     </fieldset>
 
-    <fieldset id="bloc-parent" data-bloc-parent>
+    <fieldset id="bloc-parent" data-bloc-parent data-reprise-cache<?= $cache ?>>
         <legend>Parent ou responsable légal</legend>
         <p class="aide">Obligatoire si <?= $essai ? 'la personne' : 'l\'adhérent' ?> a moins de 18 ans. Le mail et le téléphone ci-dessous sont alors ceux du parent.</p>
         <div class="grille">
@@ -92,7 +105,7 @@ $coche = static fn (string $k, string $v) => in_array($v, (array) ($s[$k] ?? [])
         </div>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="bloc-contact" data-reprise-cache<?= $cache ?>>
         <legend>Contact</legend>
         <div class="grille">
             <?= champ('Mail', 'mail', $s['mail'], ['type' => 'email', 'required' => true, 'maxlength' => 150, 'autocomplete' => 'email', 'error' => $err['mail'] ?? null]) ?>

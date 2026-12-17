@@ -149,6 +149,7 @@ $router->post('/reglements/{id}/supprimer', [ReglementController::class, 'suppri
 // Pages publiques (QR codes) : sans connexion
 $router->get('/inscription', [PublicController::class, 'inscription'], true);
 $router->post('/inscription', [PublicController::class, 'envoyerInscription'], true);
+$router->post('/inscription/reprise', [PublicController::class, 'reprise'], true);
 $router->get('/essai', [PublicController::class, 'essai'], true);
 $router->post('/essai', [PublicController::class, 'envoyerEssai'], true);
 $router->get('/merci', [PublicController::class, 'merci'], true);

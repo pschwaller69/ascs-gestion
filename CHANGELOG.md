@@ -3,6 +3,14 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.34.0
+
+- Formulaire d'inscription en ligne : un ancien adhérent n'a plus à tout ressaisir (demande de Patrick du 17/12/2026, version « reprise sans affichage »). Dès que nom, prénom et date de naissance correspondent à une seule fiche complète (mail, portable, adresse, parent pour un mineur), le formulaire l'indique et masque genre, parent et coordonnées : ils sont repris de la fiche à l'envoi. Une case « Mes coordonnées ont changé » réaffiche les champs (vides : seuls ceux remplis remplacent la fiche).
+  - Aucune coordonnée n'est jamais envoyée au navigateur (la page ne reçoit que : trouvée ou non, mineur, habitant de Rillieux pour le prix). Accents, casse et espaces ignorés ; deux fiches identiques (doublon) ou fiche incomplète : formulaire normal.
+  - Recherches limitées à 15 par heure et par connexion (table reprise_tentative) ; reprise valable 12 h, seulement si nom, prénom et date envoyés sont ceux de la fiche retrouvée.
+  - La demande est rattachée à la fiche, comme avec le lien de réinscription.
+- Test `tests/reprise.php` : 10 contrôles.
+
 ## 0.33.1
 
 - Formulaire d'inscription : « Nombre de chèques » n'apparaît plus quand « Chèque » n'est pas coché. Cause : la mise en page des champs passait par-dessus l'attribut hidden ; corrigé pour toutes les pages (règle `[hidden]` prioritaire).

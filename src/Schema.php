@@ -173,6 +173,12 @@ final class Schema
                 'pk' => ['id'],
                 'index' => [['email', 'date_tentative'], ['ip', 'date_tentative']],
             ],
+            // Recherches de fiche du formulaire public (nom + prénom + date de naissance), limitées par connexion
+            'reprise_tentative' => [
+                'cols' => ['id' => 'auto', 'ip' => 'str:45', 'le' => 'datetime'],
+                'pk' => ['id'],
+                'index' => [['ip', 'le']],
+            ],
             'parametre' => [
                 'cols' => ['cle' => 'str:50', 'valeur' => 'text?'],
                 'pk' => ['cle'],
