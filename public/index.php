@@ -253,6 +253,7 @@ $router->get('/sections/{id}/emargement', [SectionController::class, 'emargement
 $router->post('/sections/{id}/envoyer-lien', [SectionController::class, 'envoyerLien']);
 $router->post('/sections/{id}/nouveau-lien', [SectionController::class, 'nouveauLien']);
 
+$router->get('/mails/envoyes', [Ascs\Web\Controllers\MailsController::class, 'index']);
 $router->get('/demandes', [DemandeController::class, 'index']);
 $router->post('/demandes/alerte', [DemandeController::class, 'alerte']);
 $router->get('/demandes/{id}', [DemandeController::class, 'fiche']);

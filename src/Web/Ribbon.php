@@ -58,6 +58,7 @@ final class Ribbon
             'mail' => ['titre' => 'Mail', 'groupes' => [
                 'Mailing' => [
                     ['Envois', 'mail', '/mailing', null],
+                    ['Mails envoyés', 'mail', '/mails/envoyes', null],
                     ['Saison', 'mail', '/mailing/nouveau?cible=saison', null],
                     ['Section', 'mail', '/mailing/nouveau?cible=section', null],
                     ['N-1 non réinscrits', 'mail', '/mailing/nouveau?cible=non_reinscrits', null],
