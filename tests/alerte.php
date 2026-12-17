@@ -73,5 +73,31 @@ $check('Jeudi 14/01 : remise du 15/01 (vendredi)', count($a->remisesAFaire('2027
 $check('Mail : objet et détail de la remise', str_contains($objet, 'remise de chèques du 01/01') && str_contains($texte, '2 chèques, 135,00 €') && str_contains($texte, '1 chèque de caution'), $objet . "\n" . $texte);
 $check('Pour information : non réglées (sans déclencher seul)', str_contains($texte, 'pas encore entièrement réglée') && $a->message($a->enAttente('2026-12-17')) === null);
 
+echo "Venus sans inscription\n";
+$pdo->exec("DELETE FROM reglement");
+$pdo->exec("INSERT INTO adherent (id, nom, prenom, genre) VALUES (2, 'ESSAI', 'Eva', 0), (3, 'FRAUDE', 'Fred', 1), (4, 'INSCRIT', 'Ines', 0), (5, 'LONG', 'Lou', 0)");
+$pdo->exec("UPDATE inscription SET montant = 0");
+$pdo->exec("INSERT INTO inscription (id, adherent_id, section_id, saison_id, montant) VALUES (3, 4, 1, 25, 0)");
+$pdo->exec("INSERT INTO cours_essai (adherent_id, section_id, saison_id, date_essai, cree_le) VALUES (2, 1, 25, '2027-01-05', '2027-01-01 10:00:00'), (5, 1, 25, '2026-12-10', '2026-12-01 10:00:00')");
+$pdo->exec("INSERT INTO presence (section_id, saison_id, date_seance, adherent_id, present, saisi_le) VALUES
+    (1, 25, '2027-01-05', 2, 1, '2027-01-05 18:00:00'),
+    (1, 25, '2026-12-22', 3, 1, '2026-12-22 18:00:00'), (1, 25, '2027-01-05', 3, 1, '2027-01-05 18:00:00'), (1, 25, '2027-01-12', 3, 1, '2027-01-12 18:00:00'),
+    (1, 25, '2027-01-12', 4, 1, '2027-01-12 18:00:00'),
+    (1, 25, '2026-12-20', 5, 1, '2026-12-20 18:00:00'), (1, 25, '2027-01-07', 5, 1, '2027-01-07 18:00:00'),
+    (1, 25, '2026-11-01', 3, 1, '2026-11-01 18:00:00')");
+$pdo->exec("INSERT INTO participant (id, section_id, saison_id, nom, prenom, ajoute_le, statut) VALUES (1, 1, 25, 'INCONNU', 'Ian', '2027-01-05 18:00:00', 'a_relancer')");
+$pdo->exec("INSERT INTO presence_participant (participant_id, date_seance, present, saisi_le) VALUES (1, '2027-01-05', 1, '2027-01-05 18:00:00'), (1, '2027-01-12', 1, '2027-01-12 18:00:00')");
+$v = $a->venusSansInscription(25, '2027-01-14');
+$noms = array_column($v, 'nom');
+$check('Inscrite exclue, fraudeur en tête (3 venues sur 4 semaines)', !in_array('INSCRIT Ines', $noms, true) && $v[0]['nom'] === 'FRAUDE Fred' && $v[0]['venues'] === 3 && !$v[0]['essai'], json_encode($v, JSON_UNESCAPED_UNICODE));
+$e = array_values(array_filter($v, static fn ($x) => $x['nom'] === 'ESSAI Eva'))[0] ?? null;
+$check('Essai une fois : pas à vérifier', $e && $e['essai'] && !$e['a_verifier']);
+$l = array_values(array_filter($v, static fn ($x) => $x['nom'] === 'LONG Lou'))[0] ?? null;
+$check('Essai mais venu 2 fois : à vérifier', $l && $l['essai'] && $l['a_verifier'] && $l['venues'] === 2);
+$i = array_values(array_filter($v, static fn ($x) => $x['nom'] === 'INCONNU Ian'))[0] ?? null;
+$check('Ajouté par l\'animateur, 2 venues', $i && $i['ajoute'] && $i['a_verifier']);
+[$objet, $texte] = $a->message($a->enAttente('2027-01-14'));
+$check('Mail : déclenché et détaillé', str_contains($objet, '3 personnes venues plusieurs fois sans inscription') && str_contains($texte, '⚠ FRAUDE Fred — Judo : 3 venues') && str_contains($texte, 'ESSAI Eva — Judo : 1 venue, dernière le 05/01 — cours d\'essai'), $objet . "\n" . $texte);
+
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

@@ -11,7 +11,8 @@ use PDO;
 /**
  * Mail des tâches du bureau (demandes de Patrick du 17/12/2026) : par défaut à contact@ascs.fr, du lundi au jeudi à partir de 14 h,
  * une fois par jour, seulement s'il y a quelque chose à faire : inscriptions à valider, remise de chèques (le dernier jour d'envoi
- * avant le 1er ou le 15, ou en retard), garanties par carte à confirmer, changements de cours des animateurs.
+ * avant le 1er ou le 15, ou en retard), garanties par carte à confirmer, changements de cours des animateurs, personnes venues
+ * au moins 2 fois sans inscription sur 4 semaines (la liste complète des venus sans inscription suit, essais compris).
  * Tâche bin/envois.php. Réglages sur la page Demandes.
  */
 final class AlerteBureau
@@ -92,7 +93,60 @@ final class AlerteBureau
             'garanties' => $compte("SELECT COUNT(*) FROM paiement_en_ligne_garantie WHERE statut = 'prevue' AND date_prevue >= ? AND date_prevue <= ?", [$auj, date('Y-m-d', strtotime($auj . ' +14 days'))]),
             'changements' => $compte('SELECT COUNT(*) FROM changement_cours WHERE vu = 0 AND annule = 0'),
             'non_payees' => $saison ? (new Statistiques($this->pdo))->nonPayees($saison) : 0,
+            'venus' => $saison ? $this->venusSansInscription($saison, $auj) : [],
         ];
+    }
+
+    public const JOURS_VENUES = 28;
+
+    /**
+     * Venus à un cours sans y être inscrits, sur les 4 dernières semaines : personnes avec une fiche notées présentes
+     * (cours d'essai ou non) et personnes ajoutées par l'animateur. « À vérifier » : 2 venues ou plus sans inscription
+     * (au-delà d'un essai), pour distinguer les essais des personnes qui viennent sans payer.
+     * @return list<array{nom:string,cours:string,venues:int,derniere:string,essai:bool,ajoute:bool,a_verifier:bool}>
+     */
+    public function venusSansInscription(int $saisonId, string $auj): array
+    {
+        $depuis = date('Y-m-d', strtotime($auj . ' -' . self::JOURS_VENUES . ' days'));
+        $out = [];
+        try {
+            // Fiches notées présentes dans un cours où elles n'ont pas d'inscription (cartes de séances du cours comprises)
+            $st = $this->pdo->prepare('SELECT p.section_id, p.adherent_id, COUNT(*) AS venues, MAX(p.date_seance) AS derniere, s.titre AS cours, a.nom, a.prenom
+                FROM presence p JOIN section s ON s.id = p.section_id JOIN adherent a ON a.id = p.adherent_id
+                WHERE p.saison_id = ? AND p.present = 1 AND p.date_seance >= ? AND p.date_seance <= ?
+                GROUP BY p.section_id, p.adherent_id, s.titre, a.nom, a.prenom');
+            $st->execute([$saisonId, $depuis, $auj]);
+            $pres = new Presences($this->pdo);
+            $inscrits = [];
+            $essai = $this->pdo->prepare('SELECT COUNT(*) FROM cours_essai WHERE adherent_id = ? AND section_id = ? AND saison_id = ?');
+            foreach ($st->fetchAll() as $r) {
+                $sid = (int) $r['section_id'];
+                $inscrits[$sid] ??= array_flip(array_map('intval', array_column($pres->inscrits($sid, $saisonId), 'id')));
+                if (isset($inscrits[$sid][(int) $r['adherent_id']])) {
+                    continue;
+                }
+                $essai->execute([(int) $r['adherent_id'], $sid, $saisonId]);
+                $e = (int) $essai->fetchColumn() > 0 || in_array((int) $r['adherent_id'], array_map('intval', array_column($pres->essais($sid, $saisonId), 'id')), true);
+                $out[] = ['nom' => trim($r['nom'] . ' ' . $r['prenom']), 'cours' => (string) $r['cours'], 'venues' => (int) $r['venues'],
+                    'derniere' => (string) $r['derniere'], 'essai' => $e, 'ajoute' => false, 'a_verifier' => (int) $r['venues'] >= 2];
+            }
+        } catch (\PDOException) {
+        }
+        try {
+            // Personnes ajoutées par l'animateur (pas encore inscrites)
+            $st = $this->pdo->prepare("SELECT pa.nom, pa.prenom, s.titre AS cours, COUNT(*) AS venues, MAX(pp.date_seance) AS derniere
+                FROM presence_participant pp JOIN participant pa ON pa.id = pp.participant_id JOIN section s ON s.id = pa.section_id
+                WHERE pa.saison_id = ? AND pa.statut IN ('a_relancer','relance') AND pp.present = 1 AND pp.date_seance >= ? AND pp.date_seance <= ?
+                GROUP BY pa.id, pa.nom, pa.prenom, s.titre");
+            $st->execute([$saisonId, $depuis, $auj]);
+            foreach ($st->fetchAll() as $r) {
+                $out[] = ['nom' => trim($r['nom'] . ' ' . $r['prenom']), 'cours' => (string) $r['cours'], 'venues' => (int) $r['venues'],
+                    'derniere' => (string) $r['derniere'], 'essai' => false, 'ajoute' => true, 'a_verifier' => (int) $r['venues'] >= 2];
+            }
+        } catch (\PDOException) {
+        }
+        usort($out, static fn ($a, $b) => [$b['a_verifier'], $b['venues'], $a['nom']] <=> [$a['a_verifier'], $a['venues'], $b['nom']]);
+        return $out;
     }
 
     /** Prochaine date de pose des chèques (le 1er ou le 15), aujourd'hui compris. */
@@ -199,6 +253,25 @@ final class AlerteBureau
             $taches[] = $pl($a['changements'], 'changement de cours', 'changements de cours');
             $blocs[] = '■ CHANGEMENTS DE COURS faits par les animateurs, à voir (tarif parfois différent) : ' . $a['changements'] . ' — '
                 . \Ascs\Web\App::urlAbsolue('/sections') . "#changements\n";
+        }
+        $venus = $a['venus'] ?? [];
+        $aVerifier = count(array_filter($venus, static fn ($v) => $v['a_verifier']));
+        if ($venus) {
+            if ($aVerifier) {
+                $taches[] = $pl($aVerifier, 'personne venue', 'personnes venues') . ' plusieurs fois sans inscription';
+            }
+            $b = '■ VENUS SANS INSCRIPTION (4 dernières semaines) : ' . \Ascs\Web\App::urlAbsolue('/sections/a-relancer') . "\n";
+            foreach (array_slice($venus, 0, self::MAX_LIGNES) as $v) {
+                $b .= ($v['a_verifier'] ? '- ⚠ ' : '- ') . $v['nom'] . ' — ' . $v['cours'] . ' : ' . $pl($v['venues'], 'venue', 'venues')
+                    . ', dernière le ' . date('d/m', strtotime($v['derniere'])) . ' — '
+                    . ($v['essai'] ? ($v['venues'] > 1 ? 'cours d\'essai, mais venu(e) ' . $v['venues'] . ' fois' : 'cours d\'essai')
+                        : ($v['ajoute'] ? 'ajouté(e) par l\'animateur, pas inscrit(e)' : 'ni inscrit(e), ni cours d\'essai')) . "\n";
+            }
+            if (count($venus) > self::MAX_LIGNES) {
+                $b .= '… et ' . (count($venus) - self::MAX_LIGNES) . " autre(s).\n";
+            }
+            $b .= "⚠ = venu(e) au moins 2 fois sans inscription.\n";
+            $blocs[] = $b;
         }
         if (!$taches) {
             return null;

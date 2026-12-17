@@ -3,6 +3,12 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.40.0
+
+- Mail des tâches du bureau : nouvelle partie « Venus sans inscription (4 dernières semaines) » (demande de Patrick du 17/12/2026), pour distinguer les essais des personnes qui viennent sans payer. Pour chaque personne : cours, nombre de venues sur 4 semaines, dernière venue, et « cours d'essai », « cours d'essai, mais venu(e) N fois », « ni inscrit(e), ni cours d'essai » ou « ajouté(e) par l'animateur, pas inscrit(e) ». Les inscrits du cours (cartes de séances comprises) sont exclus.
+  - ⚠ = venu(e) au moins 2 fois sans inscription : ces personnes déclenchent le mail (« 3 personnes venues plusieurs fois sans inscription ») et passent en tête ; les essais d'une seule venue sont listés pour information.
+- Test `tests/alerte.php` : 24 contrôles.
+
 ## 0.39.1
 
 - Correction : « Modifier » et « Supprimer » d'une réduction par période répondaient « Page introuvable » (le routeur n'accepte que des chiffres dans {id}, les réductions ont un identifiant en lettres et chiffres). Vérifié sur un serveur de test avec un compte du bureau : affichage, modification et suppression.
