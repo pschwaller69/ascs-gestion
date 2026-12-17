@@ -253,6 +253,7 @@ $router->post('/sections/{id}/envoyer-lien', [SectionController::class, 'envoyer
 $router->post('/sections/{id}/nouveau-lien', [SectionController::class, 'nouveauLien']);
 
 $router->get('/demandes', [DemandeController::class, 'index']);
+$router->post('/demandes/alerte', [DemandeController::class, 'alerte']);
 $router->get('/demandes/{id}', [DemandeController::class, 'fiche']);
 $router->post('/demandes/{id}', [DemandeController::class, 'valider']);
 $router->post('/demandes/{id}/refuser', [DemandeController::class, 'refuser']);

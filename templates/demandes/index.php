@@ -26,3 +26,23 @@
     </tbody>
 </table></div>
 <?php endif; ?>
+
+<?php if ($vue === 'a_traiter'): ?>
+<h2 id="alerte">Mail au bureau</h2>
+<form class="fiche" method="post" action="<?= e(url('/demandes/alerte')) ?>">
+    <?= csrf_field() ?>
+    <p class="aide">Un mail par jour, à l'heure réglée, seulement s'il y a des inscriptions, cours d'essai ou adhésions HelloAsso à valider (liste des noms et des activités, lien vers cette page).<?= $alerte['dernier'] ? ' Dernier envoi : ' . e(dfr($alerte['dernier'])) . ' à ' . e(substr($alerte['dernier'], 11, 5)) . '.' : '' ?></p>
+    <?= coche('Envoyer le mail automatiquement', 'actif', $alerte['actif']) ?>
+    <div class="grille">
+        <?= champ('Adresse(s)', 'adresse', $alerte['adresse'], ['maxlength' => 300, 'hint' => 'Plusieurs adresses : séparées par une virgule.']) ?>
+        <?= champ('À partir de (heure)', 'heure', (string) $alerte['heure'], ['type' => 'number', 'min' => '0', 'max' => '23', 'class' => 'montant-court']) ?>
+    </div>
+    <fieldset><legend>Jours</legend><div class="liste-coches">
+        <?php foreach (Ascs\Domain\Referentiel::JOURS as $n => $j): ?><?= coche($j, 'jours[]', in_array($n, $alerte['jours'], true), (string) $n) ?><?php endforeach; ?>
+    </div></fieldset>
+    <div class="actions">
+        <button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer</button>
+        <button type="submit" name="action" value="envoyer" class="btn">Enregistrer et envoyer maintenant</button>
+    </div>
+</form>
+<?php endif; ?>

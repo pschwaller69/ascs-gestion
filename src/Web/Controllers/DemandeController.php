@@ -26,7 +26,24 @@ final class DemandeController
     public function index(array $p): string
     {
         $vue = in_array($_GET['vue'] ?? '', ['valide', 'refuse'], true) ? $_GET['vue'] : 'a_traiter';
-        return $this->app->render('demandes/index', ['vue' => $vue, 'liste' => $this->dem->liste($vue), 'compteurs' => $this->dem->compteurs()], 'Demandes en ligne');
+        return $this->app->render('demandes/index', ['vue' => $vue, 'liste' => $this->dem->liste($vue), 'compteurs' => $this->dem->compteurs(),
+            'alerte' => (new \Ascs\Domain\AlerteBureau($this->app->pdo))->reglages()], 'Demandes en ligne');
+    }
+
+    /** Réglages du mail au bureau (inscriptions à valider), ou envoi immédiat. */
+    public function alerte(array $p): void
+    {
+        $ab = new \Ascs\Domain\AlerteBureau($this->app->pdo);
+        $e = $ab->enregistrer(!empty($_POST['actif']), (string) ($_POST['adresse'] ?? ''), (array) ($_POST['jours'] ?? []), (int) ($_POST['heure'] ?? 14));
+        if ($e) {
+            $this->app->flash('erreur', $e);
+        } elseif (($_POST['action'] ?? '') === 'envoyer') {
+            $r = $ab->envoyer($this->par());
+            $this->app->flash($r['erreur'] ? 'erreur' : 'ok', $r['rien'] ? 'Rien à valider : aucun mail envoyé.' : ($r['erreur'] ? 'Mail non envoyé : ' . $r['erreur'] : 'Mail envoyé au bureau.'));
+        } else {
+            $this->app->flash('ok', 'Réglages du mail au bureau enregistrés.');
+        }
+        $this->app->redirect('/demandes#alerte');
     }
 
     public function fiche(array $p, array $err = []): string

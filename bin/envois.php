@@ -5,7 +5,8 @@ declare(strict_types=1);
  * Tâche planifiée (cron toutes les 5 minutes) : envoie le lot suivant des mailings et SMS validés par le bureau.
  *   php bin/envois.php
  * Un lot à la fois (40 mails ou 20 SMS) pour respecter la limite horaire du serveur mail.
- * Envoie aussi, une fois par jour à partir de 9 h, les rappels des chèques de caution (Ascs\Domain\Cautions).
+ * Envoie aussi, une fois par jour à partir de 9 h, les rappels des chèques de caution (Ascs\Domain\Cautions),
+ * et le mail au bureau des inscriptions à valider (Ascs\Domain\AlerteBureau).
  * Relève ensuite la boîte des mailings (avis de non-remise, désinscriptions par mail) : voir Ascs\Mail\Retours.
  */
 require dirname(__DIR__) . '/src/autoload.php';
@@ -37,6 +38,16 @@ try {
     }
 } catch (PDOException) {
     // table pas encore créée
+}
+
+// Mail au bureau : inscriptions à valider (par défaut du lundi au jeudi à partir de 14 h, voir Ascs\Domain\AlerteBureau)
+try {
+    $ab = (new Ascs\Domain\AlerteBureau($pdo))->tache();
+    if ($ab && !$ab['rien']) {
+        echo date('Y-m-d H:i:s'), ' mail au bureau : ', $ab['envoye'] ? 'envoyé' : 'échec ' . $ab['erreur'], "\n";
+    }
+} catch (PDOException) {
+    // tables pas encore créées
 }
 
 // Retours des mailings (boîte contact@m.ascs.fr) : une relève toutes les 15 minutes au plus

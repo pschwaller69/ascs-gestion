@@ -3,6 +3,13 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.37.0
+
+- Mail au bureau quand des inscriptions attendent d'être validées (demande de Patrick du 17/12/2026) : par défaut à contact@ascs.fr, du lundi au jeudi à partir de 14 h, une fois par jour, seulement s'il y a des demandes en ligne (inscriptions, cours d'essai) ou des adhésions HelloAsso « à traiter ». Objet « À valider : 2 inscriptions en ligne et 1 adhésion HelloAsso » ; liste des demandes (date, nom, activités) et liens vers les pages.
+  - Tâche bin/envois.php (déjà lancée toutes les 5 minutes pour les mailings). Envoyé par le compte des mails transactionnels (SMTP_USER), noté dans les envois de mails.
+  - Réglages en bas de la page Demandes : marche/arrêt, adresse(s), jours, heure ; bouton « Enregistrer et envoyer maintenant ».
+- Test `tests/alerte.php` : 12 contrôles.
+
 ## 0.36.0
 
 - Feuille des tarifs à imprimer sur une page A4 (demande de Patrick du 17/12/2026) : Paramétrage > Tarifs et réductions > « Feuille des tarifs (A4) ».
