@@ -63,6 +63,14 @@ final class Statistiques
             AND i.montant - (SELECT COALESCE(SUM(r.montant),0) FROM reglement r WHERE r.inscription_id = i.id) > 0.005', [$saisonId]);
     }
 
+    /** Total restant dû des inscriptions non soldées (même calcul que la liste « Inscriptions non payées » ; trop-perçus non déduits). */
+    public function resteDu(int $saisonId): float
+    {
+        return round((float) $this->col('SELECT COALESCE(SUM(i.montant - (SELECT COALESCE(SUM(r.montant),0) FROM reglement r WHERE r.inscription_id = i.id)), 0)
+            FROM inscription i WHERE i.saison_id = ? AND i.montant > 0
+            AND i.montant - (SELECT COALESCE(SUM(r.montant),0) FROM reglement r WHERE r.inscription_id = i.id) > 0.005', [$saisonId]), 2);
+    }
+
     /** Recettes et dépenses de la saison d'après les lignes de compte (virements internes exclus). @return array{recettes:float,depenses:float,resultat:float,lignes:int} */
     public function comptes(int $saisonId): array
     {

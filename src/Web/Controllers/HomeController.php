@@ -49,6 +49,7 @@ final class HomeController
             'familles' => $st->parFamille($sid),
             'genre' => $st->genre($sid),
             'non_payees' => $st->nonPayees($sid),
+            'reste_du' => $st->resteDu($sid),
             'comptes' => $st->comptes($sid),
             'categories' => $st->parCategorie($sid),
         ];

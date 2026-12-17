@@ -42,7 +42,7 @@ $c = $tb['comptes'];
     <?php endforeach; ?>
     <a class="tuile<?= $tb['non_payees'] > 0 ? ' tuile-alerte' : '' ?>" href="<?= e(url('/inscriptions', ['statut' => 'impayees'])) ?>">
         <span class="val"><?= (int) $tb['non_payees'] ?></span><span class="lib">inscriptions non payées</span>
-        <span class="evol">reste dû <?= e(money($stats['reste'])) ?></span>
+        <span class="evol">reste dû <?= e(money($tb['reste_du'])) ?></span>
     </a>
 </section>
 
