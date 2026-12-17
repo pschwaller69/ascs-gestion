@@ -3,6 +3,16 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.38.1
+
+- Tableau de bord : le « reste dû » de la tuile « inscriptions non payées » était négatif (−2 777,01 €) : il faisait total des inscriptions − total des règlements de la saison, trop-perçus compris. Il reprend maintenant le calcul de la liste des inscriptions non payées (somme des restes des inscriptions non soldées).
+
+## 0.38.0
+
+- Réduction Rillieux (−10 €) réglable section par section : Paramétrage > Tarifs et réductions, « Même tarif pour tous » (paramètre sans_reduction_rillieux). Tant que rien n'est enregistré : jogging, marche, J'adore chanter / chorale (nouveau, demande de Patrick du 17/12/2026), bénévole, conseil d'administration.
+- Correction : un tarif de 10 € ou moins (séance de J'adore chanter à 5 €) n'est plus jamais réduit (il tombait à 0 € pour les Rilliards).
+- Test `tests/reductions.php` : 18 contrôles.
+
 ## 0.37.1
 
 - Correction : erreur « max_user_connections » (trop de connexions simultanées à la base chez o2switch), vue sur une fiche d'inscription. Depuis 0.33.0, le prix proposé de chaque section ouvrait une nouvelle connexion, gardée jusqu'à la fin de la page (une par section de la liste). L'application n'utilise plus qu'une connexion par page ou par tâche (`Db::partagee()`), y compris dans les gabarits, les mailings et le mode test.
