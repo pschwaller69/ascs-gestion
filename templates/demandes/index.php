@@ -28,10 +28,10 @@
 <?php endif; ?>
 
 <?php if ($vue === 'a_traiter'): ?>
-<h2 id="alerte">Mail au bureau</h2>
+<h2 id="alerte">Mail des tâches du bureau</h2>
 <form class="fiche" method="post" action="<?= e(url('/demandes/alerte')) ?>">
     <?= csrf_field() ?>
-    <p class="aide">Un mail par jour, à l'heure réglée, seulement s'il y a des inscriptions, cours d'essai ou adhésions HelloAsso à valider (liste des noms et des activités, lien vers cette page).<?= $alerte['dernier'] ? ' Dernier envoi : ' . e(dfr($alerte['dernier'])) . ' à ' . e(substr($alerte['dernier'], 11, 5)) . '.' : '' ?></p>
+    <p class="aide">Un mail par jour, à l'heure réglée, seulement s'il y a quelque chose à faire : inscriptions, cours d'essai ou adhésions HelloAsso à valider (noms et activités) ; remise de chèques le dernier jour coché avant le 1er ou le 15 (et chèques d'une date passée pas encore remis) ; garanties par carte prélevées dans les 15 jours ; changements de cours des animateurs. Les inscriptions non réglées sont rappelées pour information.<?= $alerte['dernier'] ? ' Dernier envoi : ' . e(dfr($alerte['dernier'])) . ' à ' . e(substr($alerte['dernier'], 11, 5)) . '.' : '' ?></p>
     <?= coche('Envoyer le mail automatiquement', 'actif', $alerte['actif']) ?>
     <div class="grille">
         <?= champ('Adresse(s)', 'adresse', $alerte['adresse'], ['maxlength' => 300, 'hint' => 'Plusieurs adresses : séparées par une virgule.']) ?>

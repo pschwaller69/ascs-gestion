@@ -47,13 +47,31 @@ $check('Vendredi : rien', $a->tache(strtotime('2026-12-18 15:00:00')) === null);
 $r = $a->tache($jeudi14);
 $check('Jeudi 14 h 05 : envoyé', $r !== null && $r['envoye'] && $envois() === 1, json_encode($r));
 $check('Une seule fois par jour', $a->tache(strtotime('2026-12-17 16:00:00')) === null && $envois() === 1);
-[$objet, $texte] = $a->message($a->enAttente());
-$check('Objet', $objet === 'À valider : 1 inscription en ligne et 1 cours d\'essai', $objet);
+[$objet, $texte] = $a->message($a->enAttente('2026-12-17'));
+$check('Objet', $objet === 'ASCS — à faire : 1 inscription en ligne et 1 cours d\'essai à valider', $objet);
 $check('Texte : noms, activités, lien', str_contains($texte, 'MARTIN Léa — Judo, Danse') && str_contains($texte, 'DURAND Paul (essai)') && !str_contains($texte, 'PETIT') && str_contains($texte, 'https://gestion.exemple.fr/demandes'), $texte);
 $check('Lundi suivant : renvoyé', ($a->tache(strtotime('2026-12-21 14:00:00'))['envoye'] ?? false) && $envois() === 2);
 $check('Adresse invalide refusée', $a->enregistrer(true, 'pas-une-adresse', [1], 14) !== null);
 $a->enregistrer(false, 'contact@ascs.fr, tresorier@ascs.fr', [2, 4], 10);
 $check('Désactivé : rien', $a->tache(strtotime('2026-12-22 15:00:00')) === null && $a->reglages()['jours'] === [2, 4]);
+
+echo "Remise de chèques\n";
+$a->enregistrer(true, 'contact@ascs.fr', [1, 2, 3, 4], 14);
+\Ascs\Parametres::set($pdo, 'remises_depuis', '2026-11-01');
+$pdo->exec("DELETE FROM demande");
+$pdo->exec("INSERT INTO adherent (id, nom, prenom, genre) VALUES (1, 'MARTIN', 'Léa', 0)");
+$pdo->exec("INSERT INTO inscription (id, adherent_id, section_id, saison_id, montant) VALUES (1, 1, 1, 25, 200), (2, 1, 2, 25, 150)");
+$pdo->exec("INSERT INTO reglement (id, inscription_id, mode_reglement_id, montant, date_reglement, remarques) VALUES
+    (1, 1, 1, 70, '2027-01-01', NULL), (2, 1, 1, 65, '2027-01-01', 'caution'), (3, 1, 1, 65, '2027-01-15', NULL)");
+$check('Prochaine pose', AlerteBureau::prochainePose('2026-12-17') === '2027-01-01' && AlerteBureau::prochainePose('2027-01-15') === '2027-01-15' && AlerteBureau::prochainePose('2027-01-02') === '2027-01-15');
+$check('Jeudi 17/12 : pas encore (d\'autres jours d\'envoi avant le 01/01)', $a->remisesAFaire('2026-12-17') === []);
+$check('Mercredi 30/12 : pas encore (jeudi 31 arrive)', $a->remisesAFaire('2026-12-30') === []);
+$r = $a->remisesAFaire('2026-12-31');
+$check('Jeudi 31/12 : remise du 01/01 annoncée', count($r) === 1 && $r[0]['n'] === 2 && $r[0]['cautions'] === 1 && !$r[0]['retard'], json_encode($r));
+$check('Jeudi 14/01 : remise du 15/01 (vendredi)', count($a->remisesAFaire('2027-01-14')) === 2 && $a->remisesAFaire('2027-01-14')[0]['retard']);
+[$objet, $texte] = $a->message($a->enAttente('2026-12-31'));
+$check('Mail : objet et détail de la remise', str_contains($objet, 'remise de chèques du 01/01') && str_contains($texte, '2 chèques, 135,00 €') && str_contains($texte, '1 chèque de caution'), $objet . "\n" . $texte);
+$check('Pour information : non réglées (sans déclencher seul)', str_contains($texte, 'pas encore entièrement réglée') && $a->message($a->enAttente('2026-12-17')) === null);
 
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

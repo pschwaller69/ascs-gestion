@@ -5,10 +5,14 @@ Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip
 
 ## 0.37.0
 
-- Mail au bureau quand des inscriptions attendent d'être validées (demande de Patrick du 17/12/2026) : par défaut à contact@ascs.fr, du lundi au jeudi à partir de 14 h, une fois par jour, seulement s'il y a des demandes en ligne (inscriptions, cours d'essai) ou des adhésions HelloAsso « à traiter ». Objet « À valider : 2 inscriptions en ligne et 1 adhésion HelloAsso » ; liste des demandes (date, nom, activités) et liens vers les pages.
+- Mail des tâches du bureau (demandes de Patrick du 17/12/2026) : par défaut à contact@ascs.fr, du lundi au jeudi à partir de 14 h, une fois par jour, seulement s'il y a quelque chose à faire. Objet du genre « ASCS — à faire : 2 inscriptions en ligne à valider, remise de chèques du 01/01 ».
+  - À valider : demandes en ligne (date, nom, activités) et adhésions HelloAsso, avec les liens.
+  - Remise de chèques : annoncée le dernier jour d'envoi avant la date de pose (1er ou 15 ; ex. jeudi 31/12 pour le vendredi 01/01), avec nombre, total, nombre de bordereaux (30 chèques au plus) et chèques de caution à vérifier ; chèques d'une date passée pas encore remis signalés « en retard ».
+  - Garanties par carte prélevées dans les 15 jours (aide à confirmer) ; changements de cours faits par les animateurs, pas encore vus.
+  - Pour information (ne déclenche pas le mail seul) : nombre d'inscriptions de la saison pas entièrement réglées.
   - Tâche bin/envois.php (déjà lancée toutes les 5 minutes pour les mailings). Envoyé par le compte des mails transactionnels (SMTP_USER), noté dans les envois de mails.
   - Réglages en bas de la page Demandes : marche/arrêt, adresse(s), jours, heure ; bouton « Enregistrer et envoyer maintenant ».
-- Test `tests/alerte.php` : 12 contrôles.
+- Test `tests/alerte.php` : 19 contrôles.
 
 ## 0.36.0
 
