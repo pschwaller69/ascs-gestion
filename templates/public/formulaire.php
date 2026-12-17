@@ -1,4 +1,4 @@
-<?php $pdoTarifs = Ascs\Db::connect(); $saisonTarifs = (new Ascs\Domain\EnLigne($pdoTarifs))->saisonId(); $reducEnCours = $type === 'essai' ? null : Ascs\Domain\Reductions::pour($pdoTarifs)->active(null); ?>
+<?php $pdoTarifs = Ascs\Db::connect(); $saisonTarifs = (new Ascs\Domain\EnLigne($pdoTarifs))->saisonId(); $maxCheques = (new Ascs\Domain\Bulletin($pdoTarifs))->maxCheques($saisonTarifs); $reducEnCours = $type === 'essai' ? null : Ascs\Domain\Reductions::pour($pdoTarifs)->active(null); ?>
 <?php
 /** @var string $type @var array $s @var array $err @var array $sections @var array $canaux */
 $essai = $type === 'essai';
@@ -150,8 +150,8 @@ $coche = static fn (string $k, string $v) => in_array($v, (array) ($s[$k] ?? [])
         </div>
         <div class="champ" id="bloc-nb-cheques"<?= $coche('moyens', 'cheque') ? '' : ' hidden' ?>>
             <label for="f_nb_cheques">Nombre de chèques</label>
-            <p class="aide">Les chèques sont à déposer au bureau de l'association, ouvert <?= e($horaires ?? Ascs\Domain\Bulletin::HORAIRES_DEFAUT) ?>. En plusieurs fois, ils sont encaissés le 1er ou le 15 de chaque mois.</p>
-            <select id="f_nb_cheques" name="nb_cheques"><?php for ($n = 1; $n <= 3; $n++): ?><option value="<?= $n ?>"<?= attr((string) $s['nb_cheques'] === (string) $n, 'selected') ?>><?= $n === 1 ? '1 chèque' : $n . ' chèques' ?></option><?php endfor; ?></select>
+            <p class="aide">Les chèques sont à déposer au bureau de l'association, ouvert <?= e($horaires ?? Ascs\Domain\Bulletin::HORAIRES_DEFAUT) ?>. <?= $maxCheques > 1 ? 'En plusieurs fois, ils sont encaissés le 1er ou le 15 de chaque mois, le dernier au plus tard le 31 décembre.' : '' ?></p>
+            <?php if ($maxCheques > 1): ?><select id="f_nb_cheques" name="nb_cheques"><?php for ($n = 1; $n <= $maxCheques; $n++): ?><option value="<?= $n ?>"<?= attr((string) $s['nb_cheques'] === (string) $n, 'selected') ?>><?= $n === 1 ? '1 chèque' : $n . ' chèques' ?></option><?php endfor; ?></select><?php else: ?><input type="hidden" id="f_nb_cheques" name="nb_cheques" value="1"><p>1 chèque (le paiement en plusieurs fois doit être terminé le 31 décembre).</p><?php endif; ?>
         </div>
         <p class="aide" id="note-ancv"<?= $coche('moyens', 'ancv') ? '' : ' hidden' ?>>Chèques ANCV et ANCV Connect : frais de gestion de <?= e(money(Ascs\Domain\Bulletin::FRAIS_ANCV)) ?> par dossier.</p>
         <h3 class="sous-legende">Aides financières <small>(sous réserve de reconduction)</small></h3>

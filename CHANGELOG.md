@@ -3,6 +3,11 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.33.1
+
+- Formulaire d'inscription : « Nombre de chèques » n'apparaît plus quand « Chèque » n'est pas coché. Cause : la mise en page des champs passait par-dessus l'attribut hidden ; corrigé pour toutes les pages (règle `[hidden]` prioritaire).
+- Chèques en plusieurs fois limités au 31/12 de l'année où commence la saison : le formulaire ne propose que les nombres possibles (encaissement le 1er ou le 15, à partir de la prochaine de ces dates, puis chaque mois). Ex. le 5 octobre : 3 chèques ; le 16 octobre : 2 ; à partir du 16 novembre : 1 seul, sans liste. Contrôlé aussi à l'envoi.
+
 ## 0.33.0
 
 - Paramétrage > Tarifs et réductions (nouvelle page, demandes de Patrick du 16/12/2026).

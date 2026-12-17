@@ -229,7 +229,7 @@ TXT;
         $c['assurance_option'] = $ass === 'oui' ? mb_substr(trim((string) ($in['assurance_option'] ?? '')), 0, 10) : null;
 
         $c['moyens'] = array_values(array_intersect(array_keys(self::MOYENS), (array) ($in['moyens'] ?? [])));
-        $c['nb_cheques'] = in_array('cheque', $c['moyens'], true) ? max(1, min(10, (int) ($in['nb_cheques'] ?? 1))) : null;
+        $c['nb_cheques'] = in_array('cheque', $c['moyens'], true) ? max(1, min($this->maxCheques((int) ($d['saison_id'] ?? 0)), (int) ($in['nb_cheques'] ?? 1))) : null;
         // Aides dont la date limite est passée : refusées même si le formulaire a été ouvert avant
         $c['aides'] = array_values(array_intersect(array_column($this->aidesOuvertes(), 'cle'), (array) ($in['aides'] ?? [])));
         // Coupon sport / Pass'Sport : activité sportive ; coupon culture : activité culturelle (famille de la section)
@@ -325,6 +325,27 @@ TXT;
     {
         $h = trim((string) \Ascs\Parametres::get($this->pdo, 'horaires_bureau'));
         return $h !== '' ? $h : self::HORAIRES_DEFAUT;
+    }
+
+    /**
+     * Nombre de chèques possible (3 au plus) : encaissés le 1er ou le 15, à partir de la prochaine de ces dates, puis le même jour
+     * les mois suivants ; le dernier au plus tard le 31/12 de l'année où commence la saison (règle ASCS). Toujours 1 chèque possible.
+     */
+    public function maxCheques(int $saisonId, ?string $aujourdhui = null): int
+    {
+        $st = $this->pdo->prepare('SELECT date_debut FROM saison WHERE id = ?');
+        $st->execute([$saisonId]);
+        $debut = $st->fetchColumn();
+        $limite = ($debut ? substr((string) $debut, 0, 4) : date('Y')) . '-12-31';
+        $j = new \DateTimeImmutable($aujourdhui ?? date('Y-m-d'));
+        $d = (int) $j->format('j');
+        $premier = $d <= 1 ? $j->setDate((int) $j->format('Y'), (int) $j->format('n'), 1)
+            : ($d <= 15 ? $j->setDate((int) $j->format('Y'), (int) $j->format('n'), 15) : $j->modify('first day of next month'));
+        $n = 0;
+        while ($n < 3 && $premier->modify('+' . $n . ' month')->format('Y-m-d') <= $limite) {
+            $n++;
+        }
+        return max(1, $n);
     }
 
     /** À déposer au bureau de l'association (pas au cours) : les chèques. @return list<string> */

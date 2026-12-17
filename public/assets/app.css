@@ -5,6 +5,8 @@
     --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
+/* hidden l'emporte toujours sur les display des composants (.champ, grilles…) */
+[hidden] { display: none !important; }
 html { font-size: 16px; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 0.9375rem/1.45 var(--font); }
 h1 { font-size: 1.35rem; margin: 0 0 1rem; font-weight: 600; }
