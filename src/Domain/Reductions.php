@@ -22,8 +22,8 @@ final class Reductions
 {
     public const CLE = 'reductions';
 
-    /** @var array<int,self> */
-    private static array $instances = [];
+    /** @var ?\WeakMap<PDO,self> */
+    private static ?\WeakMap $instances = null;
     private ?array $liste = null;
     /** @var array<int,array> */
     private array $frais = [];
@@ -37,7 +37,8 @@ final class Reductions
     /** Instance partagée (les gabarits calculent un prix par section). */
     public static function pour(PDO $pdo): self
     {
-        return self::$instances[spl_object_id($pdo)] ??= new self($pdo);
+        self::$instances ??= new \WeakMap();
+        return self::$instances[$pdo] ??= new self($pdo);
     }
 
     /** @return list<array{id:string,libelle:string,du:string,au:?string,pourcentage:float,exclues:list<int>}> triées par date de début */

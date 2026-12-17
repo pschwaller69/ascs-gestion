@@ -7,6 +7,19 @@ use PDO;
 
 final class Db
 {
+    private static ?PDO $partagee = null;
+
+    /**
+     * Connexion unique de la requête (ou de la tâche), réutilisée par l'application, les gabarits et les classes qui n'en
+     * reçoivent pas : l'hébergeur limite le nombre de connexions simultanées (max_user_connections) ; en ouvrir une par
+     * appel a fini par le dépasser (0.37.1).
+     */
+    public static function partagee(): PDO
+    {
+        return self::$partagee ??= self::connect();
+    }
+
+    /** Nouvelle connexion : pour l'installation (réglages saisis) et les tests. Sinon, partagee(). */
     public static function connect(?array $cfg = null): PDO
     {
         $cfg ??= Config::load();

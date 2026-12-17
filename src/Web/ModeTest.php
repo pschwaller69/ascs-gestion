@@ -44,7 +44,7 @@ final class ModeTest
     public static function adresseMails(?PDO $pdo = null): ?string
     {
         try {
-            $pdo ??= \Ascs\Db::connect();
+            $pdo ??= \Ascs\Db::partagee();
             $v = Parametres::get($pdo, self::CLE_MAIL);
         } catch (\Throwable) {
             return null;
@@ -90,7 +90,7 @@ final class ModeTest
             return false;
         }
         try {
-            $pdo ??= \Ascs\Db::connect();
+            $pdo ??= \Ascs\Db::partagee();
             return self::$actif = in_array($uid, self::comptes($pdo), true);
         } catch (\Throwable) {
             return false;

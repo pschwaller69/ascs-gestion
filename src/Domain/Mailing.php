@@ -328,7 +328,7 @@ final class Mailing
         }
         if (str_contains($t, '{lien_reinscription}')) {
             // Lien de réinscription personnel (par mail : un lien par membre de la famille qui partage l'adresse)
-            $ri = new Reinscription(\Ascs\Db::connect());
+            $ri = new Reinscription(\Ascs\Db::partagee());
             $id = (int) ($d['adherent_id'] ?? $d['id'] ?? 0);
             $t = str_replace('{lien_reinscription}', $id > 0 ? ($canal === 'mail' ? $ri->texteMailing($id) : $ri->lien($id)) : '', $t);
         }
@@ -550,7 +550,7 @@ final class Mailing
     {
         static $s = null;
         if ($s === null) {
-            $pdo = \Ascs\Db::connect();
+            $pdo = \Ascs\Db::partagee();
             $s = Parametres::get($pdo, 'secret_liens');
             if (!$s) {
                 $s = bin2hex(random_bytes(32));

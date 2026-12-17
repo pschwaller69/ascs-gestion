@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.37.1
+
+- Correction : erreur « max_user_connections » (trop de connexions simultanées à la base chez o2switch), vue sur une fiche d'inscription. Depuis 0.33.0, le prix proposé de chaque section ouvrait une nouvelle connexion, gardée jusqu'à la fin de la page (une par section de la liste). L'application n'utilise plus qu'une connexion par page ou par tâche (`Db::partagee()`), y compris dans les gabarits, les mailings et le mode test.
+
 ## 0.37.0
 
 - Mail des tâches du bureau (demandes de Patrick du 17/12/2026) : par défaut à contact@ascs.fr, du lundi au jeudi à partir de 14 h, une fois par jour, seulement s'il y a quelque chose à faire. Objet du genre « ASCS — à faire : 2 inscriptions en ligne à valider, remise de chèques du 01/01 ».

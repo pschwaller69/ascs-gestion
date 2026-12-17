@@ -106,7 +106,7 @@ final class PaiementEnLigne
     {
         static $s = null;
         if ($s === null) {
-            $pdo = \Ascs\Db::connect();
+            $pdo = \Ascs\Db::partagee();
             $s = Parametres::get($pdo, 'secret_liens');
             if (!$s) {
                 $s = bin2hex(random_bytes(32));

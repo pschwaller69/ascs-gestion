@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 require dirname(__DIR__) . '/src/autoload.php';
 
-$pdo = Ascs\Db::connect();
+$pdo = Ascs\Db::partagee();
 try {
     $pdo->query('SELECT 1 FROM campagne LIMIT 1');
 } catch (PDOException) {

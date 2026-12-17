@@ -4,7 +4,7 @@ $champsRepris = ['mail', 'telephone1', 'telephone2', 'adresse', 'code_postal', '
 $repriseActive = !empty($reprise) && ($s['coord_changees'] ?? '') !== '1' && !array_intersect_key($err, array_flip($champsRepris));
 $cache = $repriseActive ? ' hidden' : '';
 ?>
-<?php $pdoTarifs = Ascs\Db::connect(); $saisonTarifs = (new Ascs\Domain\EnLigne($pdoTarifs))->saisonId(); $maxCheques = (new Ascs\Domain\Bulletin($pdoTarifs))->maxCheques($saisonTarifs); $reducEnCours = $type === 'essai' ? null : Ascs\Domain\Reductions::pour($pdoTarifs)->active(null); ?>
+<?php $pdoTarifs = Ascs\Db::partagee(); $saisonTarifs = (new Ascs\Domain\EnLigne($pdoTarifs))->saisonId(); $maxCheques = (new Ascs\Domain\Bulletin($pdoTarifs))->maxCheques($saisonTarifs); $reducEnCours = $type === 'essai' ? null : Ascs\Domain\Reductions::pour($pdoTarifs)->active(null); ?>
 <?php
 /** @var string $type @var array $s @var array $err @var array $sections @var array $canaux */
 $essai = $type === 'essai';

@@ -40,7 +40,7 @@ final class App
     public static function boot(): self
     {
         self::startSession();
-        $app = new self(Db::connect());
+        $app = new self(Db::partagee());
         if (isset($_SESSION['uid'])) {
             if (time() - (int) ($_SESSION['last'] ?? 0) > self::IDLE_SECONDS) {
                 $_SESSION = [];
@@ -193,7 +193,7 @@ final class App
         if ($base === '' && PHP_SAPI === 'cli') {
             // Tâche planifiée (envoi des lots) : pas d'adresse dans la requête, on reprend celle notée lors de la dernière page ouverte.
             try {
-                $base = rtrim((string) (\Ascs\Parametres::get(\Ascs\Db::connect(), 'url_publique') ?? ''), '/');
+                $base = rtrim((string) (\Ascs\Parametres::get(\Ascs\Db::partagee(), 'url_publique') ?? ''), '/');
             } catch (\Throwable) {
                 $base = '';
             }

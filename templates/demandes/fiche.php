@@ -1,4 +1,4 @@
-<?php $debutSaison = ($st = Ascs\Db::connect()->prepare('SELECT date_debut FROM saison WHERE id = ?')) && $st->execute([(int) $d['saison_id']]) ? (string) $st->fetchColumn() : null; ?>
+<?php $debutSaison = ($st = Ascs\Db::partagee()->prepare('SELECT date_debut FROM saison WHERE id = ?')) && $st->execute([(int) $d['saison_id']]) ? (string) $st->fetchColumn() : null; ?>
 <?php
 $essai = $d['type'] === 'essai';
 $creer = $post ? array_map('strval', (array) ($post['creer'] ?? [])) : array_map(static fn ($s) => (string) $s['id'], $d['liste_sections']);
@@ -53,7 +53,7 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
                     <?php if ($pl['statut'] === 'paye'): ?>
                         <span class="pastille pastille-ok">payé</span> <?= e(money($pl['montant'])) ?><?= (int) $pl['fois'] > 1 ? ' en ' . (int) $pl['fois'] . ' fois' : '' ?> le <?= e(dfr(substr((string) $pl['paye_le'], 0, 10))) ?> — commande HelloAsso <?= e((string) $pl['commande_id']) ?>
                         <?php foreach ($pl['echeances'] as $ec): ?><br><small><?= e(dfr(substr((string) $ec['date_paiement'], 0, 10))) ?> : <?= e(money($ec['montant'])) ?> — <?= e(in_array($ec['etat'], Ascs\HelloAsso\Sync::PAYE, true) ? 'encaissé' : (in_array($ec['etat'], Ascs\HelloAsso\Sync::A_VENIR, true) ? 'prélèvement prévu' : 'refusé ou annulé')) ?></small><?php endforeach; ?>
-                        <?php foreach ((new Ascs\HelloAsso\PaiementEnLigne($app_pdo ?? Ascs\Db::connect()))->listeGaranties((int) $d['id'], true) as $ga): ?>
+                        <?php foreach ((new Ascs\HelloAsso\PaiementEnLigne($app_pdo ?? Ascs\Db::partagee()))->listeGaranties((int) $d['id'], true) as $ga): ?>
                             <br><small>Garantie <?= e($ga['libelle']) ?> : <?= e(money($ga['montant'])) ?> le <?= e(dfr((string) $ga['date_prevue'])) ?> — <?= e(['prevue' => 'prévue', 'a_annuler' => 'annulation programmée', 'annulee' => 'annulée', 'prelevee' => 'prélevée', 'remboursee' => 'remboursée'][$ga['statut']] ?? $ga['statut']) ?> (<a href="<?= e(url('/garanties')) ?>">suivi des garanties</a>)</small>
                         <?php endforeach; ?>
                         <?php if ($d['statut'] === 'a_traiter'): ?><br><small class="aide">Les règlements HelloAsso seront créés à la validation, partagés entre les activités retenues au prorata de leur montant.</small><?php endif; ?>
@@ -129,7 +129,7 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
                     <?php foreach ($saisons as $s): ?><option value="<?= (int) $s['id'] ?>"<?= attr((string) ($post['saison_id'] ?? $d['saison_id']) === (string) $s['id'], 'selected') ?>><?= e($s['titre']) ?></option><?php endforeach; ?>
                 </select>
             </div>
-            <?php foreach ($d['liste_sections'] as $s): $sid = (int) $s['id']; $m = $montants[$sid] ?? number_format($essai ? 0 : Ascs\Domain\Tarifs::propose(Ascs\Db::connect(), $s, $rillieuxDemande, substr((string) ($d['cree_le'] ?? ''), 0, 10) ?: null, (int) ($post['saison_id'] ?? $d['saison_id']) ?: null), 2, ',', ''); ?>
+            <?php foreach ($d['liste_sections'] as $s): $sid = (int) $s['id']; $m = $montants[$sid] ?? number_format($essai ? 0 : Ascs\Domain\Tarifs::propose(Ascs\Db::partagee(), $s, $rillieuxDemande, substr((string) ($d['cree_le'] ?? ''), 0, 10) ?: null, (int) ($post['saison_id'] ?? $d['saison_id']) ?: null), 2, ',', ''); ?>
                 <div class="ligne-insc<?= isset($err['montant_' . $sid]) ? ' en-erreur' : '' ?>">
                     <label class="coche" for="cr-<?= $sid ?>"><input type="checkbox" id="cr-<?= $sid ?>" name="creer[]" value="<?= $sid ?>"<?= attr(in_array((string) $sid, $creer, true), 'checked') ?>> <span><?= e($s['titre']) ?></span></label>
                     <?php if ($essai): ?><input type="hidden" name="montant[<?= $sid ?>]" value="0"><?= $d['date_essai'] ? '<span class="aide">essai souhaité le ' . e(dfr($d['date_essai'])) . '</span>' : '' ?><?php else: ?>
