@@ -3,6 +3,11 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.39.1
+
+- Correction : « Modifier » et « Supprimer » d'une réduction par période répondaient « Page introuvable » (le routeur n'accepte que des chiffres dans {id}, les réductions ont un identifiant en lettres et chiffres). Vérifié sur un serveur de test avec un compte du bureau : affichage, modification et suppression.
+- Liste des réductions : « Sans réduction » replié (« 14 sections », la liste s'ouvre au clic).
+
 ## 0.39.0
 
 - Mail > Mails envoyés (demande de Patrick du 17/12/2026) : journal de tous les mails partis de l'application, pas seulement les mailings. Type (factures, confirmations des demandes en ligne, devis coupon et autres mails d'une inscription, liens des animateurs, rappels des chèques de caution, tâches du bureau, mailings, autres), destinataire, objet, adhérent (lien vers l'inscription), envoyé ou en échec avec la raison, qui l'a envoyé. Filtres : texte (destinataire, objet, nom), type (par défaut tous sauf les mailings), état, période ; 100 par page.

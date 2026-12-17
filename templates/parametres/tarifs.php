@@ -44,7 +44,8 @@
         <tr<?= $enCours && $enCours['id'] === $r['id'] ? ' class="ligne-active"' : '' ?>>
             <td><?= e($r['libelle']) ?></td><td><?= e(dfr($r['du'])) ?></td><td><?= $r['au'] ? e(dfr($r['au'])) : 'fin de saison…' ?></td>
             <td>−<?= e(Ascs\Domain\Reductions::pct($r['pourcentage'])) ?> %</td>
-            <td><?= e(implode(', ', array_filter(array_map(static fn ($id) => $noms[$id] ?? null, $r['exclues'])))) ?: '—' ?></td>
+            <?php $ex = array_values(array_filter(array_map(static fn ($id) => $noms[$id] ?? null, $r['exclues']))); ?>
+            <td><?php if (!$ex): ?>—<?php else: ?><details><summary><?= count($ex) ?> section<?= count($ex) > 1 ? 's' : '' ?></summary><small><?= e(implode(', ', $ex)) ?></small></details><?php endif; ?></td>
             <td class="actions-ligne">
                 <a class="btn btn-petit" href="<?= e(url('/parametres/tarifs/reductions/' . $r['id'])) ?>#form-reduction">Modifier</a>
                 <form method="post" action="<?= e(url('/parametres/tarifs/reductions/' . $r['id'] . '/supprimer')) ?>" class="en-ligne"><?= csrf_field() ?><button type="submit" class="btn btn-petit">Supprimer</button></form>

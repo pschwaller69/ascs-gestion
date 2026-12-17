@@ -119,9 +119,9 @@ $router->get('/parametres/tarifs/imprimer', [Ascs\Web\Controllers\TarifsControll
 $router->post('/parametres/tarifs/frais', [Ascs\Web\Controllers\TarifsController::class, 'frais']);
 $router->post('/parametres/tarifs/rillieux', [Ascs\Web\Controllers\TarifsController::class, 'rillieux']);
 $router->post('/parametres/tarifs/reductions', [Ascs\Web\Controllers\TarifsController::class, 'enregistrer']);
-$router->get('/parametres/tarifs/reductions/{id}', [Ascs\Web\Controllers\TarifsController::class, 'modifier']);
-$router->post('/parametres/tarifs/reductions/{id}', [Ascs\Web\Controllers\TarifsController::class, 'enregistrer']);
-$router->post('/parametres/tarifs/reductions/{id}/supprimer', [Ascs\Web\Controllers\TarifsController::class, 'supprimer']);
+$router->get('/parametres/tarifs/reductions/{cle}', [Ascs\Web\Controllers\TarifsController::class, 'modifier']);
+$router->post('/parametres/tarifs/reductions/{cle}', [Ascs\Web\Controllers\TarifsController::class, 'enregistrer']);
+$router->post('/parametres/tarifs/reductions/{cle}/supprimer', [Ascs\Web\Controllers\TarifsController::class, 'supprimer']);
 $router->get('/parametres/coupons', [Ascs\Web\Controllers\CouponController::class, 'reglages']);
 $router->post('/parametres/coupons', [Ascs\Web\Controllers\CouponController::class, 'enregistrer']);
 $router->get('/parametres/coupons/procedure', [Ascs\Web\Controllers\CouponController::class, 'procedure']);

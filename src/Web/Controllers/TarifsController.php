@@ -24,7 +24,7 @@ final class TarifsController
 
     public function modifier(array $p): string
     {
-        $red = $this->r->trouver((string) $p['id']);
+        $red = $this->r->trouver((string) ($p['cle'] ?? ''));
         if (!$red) {
             $this->app->flash('erreur', 'Cette réduction n\'existe plus.');
             $this->app->redirect('/parametres/tarifs');
@@ -34,7 +34,7 @@ final class TarifsController
 
     public function enregistrer(array $p): string
     {
-        $id = isset($p['id']) ? (string) $p['id'] : null;
+        $id = isset($p['cle']) ? (string) $p['cle'] : null;
         if ($id !== null && !$this->r->trouver($id)) {
             $this->app->redirect('/parametres/tarifs');
         }
@@ -48,7 +48,7 @@ final class TarifsController
 
     public function supprimer(array $p): void
     {
-        $this->r->supprimer((string) $p['id']);
+        $this->r->supprimer((string) ($p['cle'] ?? ''));
         $this->app->flash('ok', 'Réduction supprimée.');
         $this->app->redirect('/parametres/tarifs');
     }
