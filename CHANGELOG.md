@@ -3,6 +3,11 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.35.1
+
+- Correction d'affichage (adhésion HelloAsso, et toutes les fiches en deux colonnes) : un intitulé long (« Cours choisi (jour) - info obligatoire… ») ou une adresse web sans espace élargissait le tableau du reçu, qui passait sous le bloc Validation et le poussait hors de l'écran. Les tableaux d'informations gardent maintenant la largeur de leur colonne (intitulés sur plusieurs lignes, longues adresses coupées).
+- Reçu HelloAsso : une réponse qui est un lien (justificatif de domicile…) s'affiche « Ouvrir le fichier ↗ ».
+
 ## 0.35.0
 
 - Demandes à valider : on voit où était la personne la saison précédente (demande de Patrick du 17/12/2026), pour la mettre dans les bons cours. Activités et créneaux (jour, heure), hors cours d'essai, la dernière saison avant celle de la demande.

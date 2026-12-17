@@ -24,7 +24,7 @@ $paye = array_sum(array_map(static fn ($p) => in_array($p['etat'], Ascs\HelloAss
         <?php if ($it['detail_options']): ?><tr><th>Options</th><td><?= e($it['detail_options']) ?></td></tr><?php endif; ?>
         <tr><th>Date</th><td><?= e(dfr($it['date_commande'])) ?> à <?= e(substr((string) $it['date_commande'], 11, 5)) ?></td></tr>
         <?php foreach ($it['champs_liste'] as $q => $r): ?>
-            <tr><th><?= e($q) ?></th><td><?= e($r) ?></td></tr>
+            <tr><th><?= e($q) ?></th><td><?= preg_match('#^https://[^\s]+$#', trim((string) $r)) ? '<a href="' . e(trim((string) $r)) . '" target="_blank" rel="noopener noreferrer">Ouvrir le fichier ↗</a>' : e($r) ?></td></tr>
         <?php endforeach; ?>
     </table>
     <h3>Paiements</h3>

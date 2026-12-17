@@ -281,6 +281,11 @@ tr.a-venir td { color: var(--muted); }
 .choix-valeur { display: flex; gap: .4rem; align-items: baseline; cursor: pointer; }
 .deux-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
 .deux-colonnes h3 { font-size: 1rem; margin: .5rem 0; }
+/* une colonne ne s'élargit jamais à cause d'un long texte sans espace (adresse web, mail) */
+.deux-colonnes > * { min-width: 0; }
+table.infos { table-layout: fixed; width: 100%; }
+table.infos th { width: 40%; white-space: normal; }
+table.infos th, table.infos td { overflow-wrap: break-word; }
 .liste-simple { margin: 0; padding-left: 1.2rem; }
 
 /* Paramétrage */
