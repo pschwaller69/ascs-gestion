@@ -64,9 +64,61 @@ final class Demandes
         foreach ($st->fetchAll() as $d) {
             $ids = json_decode((string) $d['sections'], true) ?: [];
             $d['titres'] = $ids ? implode(', ', $this->pdo->query('SELECT titre FROM section WHERE id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY titre')->fetchAll(PDO::FETCH_COLUMN)) : '';
+            // À traiter : où était la personne la saison précédente (fiche probable), pour choisir les bons cours
+            $d['annee_derniere'] = null;
+            if ($statut === 'a_traiter' && ($fid = $this->ficheProbable($d))) {
+                $d['annee_derniere'] = self::texteAnneeDerniere($this->anneeDerniere($fid, (int) $d['saison_id']));
+            }
             $out[] = $d;
         }
         return $out;
+    }
+
+    /**
+     * Où était la personne la dernière saison avant celle de la demande (hors cours d'essai) : activités et créneaux,
+     * pour la mettre dans les bons cours. @return array{saison:string,cours:list<array{titre:string,creneaux:string}>}|null
+     */
+    public function anneeDerniere(int $adherentId, int $saisonId): ?array
+    {
+        $st = $this->pdo->prepare(
+            'SELECT i.section_id, s.titre, sa.titre AS saison FROM inscription i JOIN section s ON s.id = i.section_id JOIN saison sa ON sa.id = i.saison_id
+             WHERE i.adherent_id = ? AND s.essai = 0 AND sa.date_debut < (SELECT date_debut FROM saison WHERE id = ?)
+               AND sa.date_debut = (SELECT MAX(s2.date_debut) FROM inscription i2 JOIN saison s2 ON s2.id = i2.saison_id JOIN section x2 ON x2.id = i2.section_id
+                                    WHERE i2.adherent_id = ? AND x2.essai = 0 AND s2.date_debut < (SELECT date_debut FROM saison WHERE id = ?))
+             ORDER BY s.titre'
+        );
+        $st->execute([$adherentId, $saisonId, $adherentId, $saisonId]);
+        $l = $st->fetchAll();
+        if (!$l) {
+            return null;
+        }
+        $ref = new Referentiel($this->pdo);
+        $cours = [];
+        foreach ($l as $r) {
+            $cr = array_map(static fn ($c) => (Referentiel::JOURS[(int) $c['jour']] ?? '?') . ($c['heure_debut'] ? ' ' . substr((string) $c['heure_debut'], 0, 5) : ''), $ref->creneaux((int) $r['section_id']));
+            $cours[] = ['titre' => (string) $r['titre'], 'creneaux' => implode(', ', $cr)];
+        }
+        return ['saison' => (string) $l[0]['saison'], 'cours' => $cours];
+    }
+
+    /** Texte court : « 2025-2026 : Judo (Mardi 18:00), Yoga » ; null si rien. */
+    public static function texteAnneeDerniere(?array $a): ?string
+    {
+        if (!$a) {
+            return null;
+        }
+        return $a['saison'] . ' : ' . implode(', ', array_map(static fn ($c) => $c['titre'] . ($c['creneaux'] !== '' ? ' (' . $c['creneaux'] . ')' : ''), $a['cours']));
+    }
+
+    /** Fiche probable d'une demande : lien de réinscription / fiche retrouvée, sinon un seul candidat sûr (niveau A). */
+    public function ficheProbable(array $d): ?int
+    {
+        $lien = (new Reinscription($this->pdo))->ficheDeLaDemande((int) $d['id']);
+        if ($lien) {
+            return (int) $lien['id'];
+        }
+        $a = array_values(array_filter($this->candidats($d), static fn ($c) => $c['niveau'] === 'A'));
+        return count($a) === 1 ? (int) $a[0]['id'] : null;
     }
 
     public function candidats(array $d): array

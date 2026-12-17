@@ -52,5 +52,18 @@ for ($i = 0; $i < Reprise::MAX_PAR_HEURE; $i++) {
 }
 $check('Limite de recherches par connexion', $r->tropDeRecherches('1.2.3.4') && !$r->tropDeRecherches('5.6.7.8'));
 
+echo "Demandes : saison précédente\n";
+$pdo->exec("INSERT INTO saison (id, titre, date_debut, date_fin) VALUES (24, '2025-2026', '2025-09-01', '2026-08-31'), (25, '2026-2027', '2026-09-01', '2027-08-31'), (23, '2024-2025', '2024-09-01', '2025-08-31')");
+$pdo->exec("INSERT INTO section (id, titre, montant, essai, presence_token) VALUES (1, 'Judo enfants', 200, 0, 't1'), (2, 'Danse', 150, 0, 't2'), (3, 'Z ESSAI', 0, 1, 't3')");
+$pdo->exec("INSERT INTO creneau (section_id, jour, ordre, heure_debut) VALUES (1, 2, 1, '17:30:00'), (1, 4, 1, '17:30:00')");
+$pdo->exec("INSERT INTO inscription (id, adherent_id, section_id, saison_id, montant) VALUES (1, 1, 2, 23, 150), (2, 1, 1, 24, 200), (3, 1, 3, 24, 0), (4, 1, 2, 25, 150)");
+$dem = new \Ascs\Domain\Demandes($pdo);
+$t = \Ascs\Domain\Demandes::texteAnneeDerniere($dem->anneeDerniere(1, 25));
+$check('Saison précédente avec créneaux, sans essai', $t === '2025-2026 : Judo enfants (Mardi 17:30, Jeudi 17:30)', (string) $t);
+$check('Rien avant la première saison', $dem->anneeDerniere(1, 23) === null);
+$pdo->exec("INSERT INTO demande (id, reference, type, cree_le, ip, statut, saison_id, sections, nom, prenom, genre, date_naissance, mail, telephone) VALUES (1, 'ABC', 'inscription', '2026-12-17 10:00:00', '1.1.1.1', 'a_traiter', 25, '[2]', 'MARTIN', 'Léa', 0, '$enfant', 'famille.martin@exemple.fr', '0601020304')");
+$l = $dem->liste('a_traiter');
+$check('Liste à traiter : l\'an dernier affiché', ($l[0]['annee_derniere'] ?? '') === $t, (string) ($l[0]['annee_derniere'] ?? 'rien'));
+
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

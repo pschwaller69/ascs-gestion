@@ -65,6 +65,13 @@ final class DemandeController
             'saisons' => $this->app->pdo->query('SELECT id, titre FROM saison ORDER BY date_debut DESC, id DESC')->fetchAll(),
             'niveaux' => DuplicateFinder::NIVEAUX, 'inscriptions' => $inscriptions, 'lien' => $lien, 'changements' => $changements,
             'carte' => (new \Ascs\Domain\CartesPass($this->app->pdo))->lire((int) $d['id']),
+            'anneesDernieres' => (function () use ($candidats, $d) {
+                $o = [];
+                foreach ($candidats as $c) {
+                    $o[(int) $c['id']] = $this->dem->anneeDerniere((int) $c['id'], (int) $d['saison_id']);
+                }
+                return $o;
+            })(),
             'places' => (new \Ascs\Domain\Places($this->app->pdo))->etat((int) ($d['saison_id'] ?: $this->app->saisonId()), (int) $d['id']),
         ], 'Demande ' . $d['reference'], 'accueil', $err ? 422 : 200);
     }

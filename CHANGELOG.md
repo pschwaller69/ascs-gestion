@@ -3,6 +3,13 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.35.0
+
+- Demandes à valider : on voit où était la personne la saison précédente (demande de Patrick du 17/12/2026), pour la mettre dans les bons cours. Activités et créneaux (jour, heure), hors cours d'essai, la dernière saison avant celle de la demande.
+  - Liste « À traiter » : sous les activités demandées, « l'an dernier : 2025-2026 : Judo enfants (Mardi 17:30) », quand la fiche est sûre (lien de réinscription, fiche retrouvée par le formulaire, ou un seul doublon certain).
+  - Page de la demande : la même ligne sous chaque fiche proposée, ou « Pas inscrit(e) les saisons précédentes ».
+- Test `tests/reprise.php` : 13 contrôles.
+
 ## 0.34.0
 
 - Formulaire d'inscription en ligne : un ancien adhérent n'a plus à tout ressaisir (demande de Patrick du 17/12/2026, version « reprise sans affichage »). Dès que nom, prénom et date de naissance correspondent à une seule fiche complète (mail, portable, adresse, parent pour un mineur), le formulaire l'indique et masque genre, parent et coordonnées : ils sont repris de la fiche à l'envoi. Une case « Mes coordonnées ont changé » réaffiche les champs (vides : seuls ceux remplis remplacent la fiche).

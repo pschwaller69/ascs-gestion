@@ -95,7 +95,9 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
                     <span><a href="<?= e(url('/adherents/' . $c['id'])) ?>" target="_blank" rel="noopener"><?= e(trim($f['nom'] . ' ' . $f['prenom'])) ?></a>
                         <?= $f['date_naissance'] ? '— ' . e(dfr($f['date_naissance'])) : '' ?>
                         <span class="pastille pastille-niv-<?= e($c['niveau']) ?>"><?= e($niveaux[$c['niveau']]) ?></span>
-                        <small class="aide"><?= e(implode(', ', $c['raisons'])) ?></small></span>
+                        <small class="aide"><?= e(implode(', ', $c['raisons'])) ?></small>
+                        <?php $ad = Ascs\Domain\Demandes::texteAnneeDerniere($anneesDernieres[(int) $c['id']] ?? null); ?>
+                        <br><small class="annee-derniere"><?= $ad ? 'Saison ' . e($ad) : 'Pas inscrit(e) les saisons précédentes' ?></small></span>
                 </label>
             <?php endforeach; ?>
             <label class="choix"><input type="radio" name="adherent" value="nouveau"<?= attr($choix === 'nouveau', 'checked') ?> data-choix-adherent> <span><strong>Nouvelle fiche</strong> (personne absente de la base)</span></label>
