@@ -57,14 +57,47 @@ final class UtilisateurController
     public function motDePasse(array $p): void
     {
         $id = (int) $p['id'];
+        $moi = (int) $this->app->user['id'];
         $mdp = (string) ($_POST['mot_de_passe'] ?? '');
-        if (mb_strlen($mdp) < 12) {
+        $auth = new \Ascs\Web\Auth($this->app->pdo);
+        $st = $this->app->pdo->prepare('SELECT email FROM utilisateur WHERE id = ?');
+        $st->execute([$id]);
+        $email = $st->fetchColumn();
+        if ($email === false) {
+            $this->app->flash('erreur', 'Compte introuvable.');
+        } elseif (mb_strlen($mdp) < 12) {
             $this->app->flash('erreur', 'Mot de passe non modifié : 12 caractères minimum.');
+        } elseif (!$auth->confirmer($moi, (string) ($_POST['mot_de_passe_actuel'] ?? ''))) {
+            $this->app->flash('erreur', 'Mot de passe non modifié : votre mot de passe actuel est incorrect (après 5 erreurs, patientez ' . \Ascs\Web\Auth::FENETRE_MIN . ' minutes).');
         } else {
-            $this->app->pdo->prepare('UPDATE utilisateur SET mot_de_passe = ? WHERE id = ?')->execute([password_hash($mdp, PASSWORD_DEFAULT), $id]);
-            $this->app->flash('ok', 'Mot de passe modifié.');
+            $auth->changerMotDePasse($id, $mdp);
+            if ($id === $moi) {
+                // La session d'où vient le changement reste ouverte (nouvel identifiant), les autres se ferment
+                $st = $this->app->pdo->prepare('SELECT mot_de_passe FROM utilisateur WHERE id = ?');
+                $st->execute([$id]);
+                $_SESSION['mdp'] = \Ascs\Web\Auth::empreinte((string) $st->fetchColumn());
+                session_regenerate_id(true);
+            }
+            $e = $this->prevenir((string) $email);
+            $this->app->flash($e === null ? 'ok' : 'erreur', ($id === $moi ? 'Mot de passe modifié : vos autres sessions sont fermées.' : "Mot de passe modifié pour $email : ses sessions ouvertes sont fermées.")
+                . ($e === null ? ' Un mail d\'information lui est envoyé.' : ' Mail d\'information non envoyé : ' . $e));
         }
         $this->app->redirect('/utilisateurs');
+    }
+
+    /** Mail d'information au titulaire du compte (sans le mot de passe). @return ?string erreur */
+    private function prevenir(string $email): ?string
+    {
+        try {
+            $r = (new \Ascs\Documents\Reglages($this->app->pdo))->tous();
+            $asso = $r['association'] ?: 'ASCS';
+            return (new \Ascs\Mail\Envoi($this->app->pdo))->envoyer($r['expediteur'], $asso, $email, 'Votre mot de passe a été modifié – ' . $asso,
+                "Bonjour,\n\nLe mot de passe de votre compte du bureau ($email) a été modifié le " . date('d/m/Y à H:i') . ' par ' . ($this->app->user['email'] ?? '')
+                . ".\nLes sessions ouvertes sur vos autres appareils ont été fermées.\n\nSi vous n'êtes pas au courant de ce changement, prévenez tout de suite un autre membre du bureau.\n\n" . $asso,
+                [], null, 'mot de passe modifié');
+        } catch (\Throwable $e) {
+            return $e->getMessage();
+        }
     }
 
     public function activer(array $p): void

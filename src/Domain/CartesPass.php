@@ -18,6 +18,8 @@ final class CartesPass
     /** Photo réduite : plus grand côté en pixels, qualité JPEG. */
     public const COTE_MAX = 1600;
     public const QUALITE = 82;
+    /** Photo et code effacés tout seuls ce nombre de jours après le traitement de la demande. */
+    public const JOURS_GARDES = 90;
     public const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/heic' => 'heic', 'image/heif' => 'heif', 'application/pdf' => 'pdf'];
 
     public function __construct(private readonly PDO $pdo)
@@ -96,6 +98,8 @@ final class CartesPass
                 $nom = $demandeId . '-' . bin2hex(random_bytes(8)) . '.' . self::TYPES[$r['mime']];
                 if (!move_uploaded_file($r['fichier'], $dir . '/' . $nom) && !@rename($r['fichier'], $dir . '/' . $nom)) {
                     $nom = null;
+                } else {
+                    self::nettoyerFichier($dir . '/' . $nom, (string) $r['mime']);
                 }
             }
         }
@@ -167,6 +171,95 @@ final class CartesPass
             @unlink($l['fichier']);
         }
         $this->pdo->prepare('DELETE FROM demande_carte WHERE demande_id = ?')->execute([$demandeId]);
+    }
+
+    /** Efface photo et code des demandes traitées depuis plus de JOURS_GARDES jours, ou qui n'existent plus. Renvoie leur nombre. */
+    public function purger(?int $maintenant = null): int
+    {
+        $limite = date('Y-m-d H:i:s', ($maintenant ?? time()) - self::JOURS_GARDES * 86400);
+        $st = $this->pdo->prepare("SELECT c.demande_id FROM demande_carte c LEFT JOIN demande d ON d.id = c.demande_id
+            WHERE d.id IS NULL OR (d.statut <> 'a_traiter' AND d.traite_le IS NOT NULL AND d.traite_le < ?)");
+        $st->execute([$limite]);
+        $ids = $st->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ids as $id) {
+            $this->supprimer((int) $id);
+        }
+        // Photos gardées telles quelles avant la version 0.41.0 : position GPS effacée une fois pour toutes
+        if (Parametres::get($this->pdo, 'cartes_gps_nettoyees') === null) {
+            foreach ($this->pdo->query('SELECT fichier, mime FROM demande_carte WHERE fichier IS NOT NULL')->fetchAll() as $c) {
+                self::nettoyerFichier(self::dossier() . '/' . basename((string) $c['fichier']), (string) $c['mime']);
+            }
+            Parametres::set($this->pdo, 'cartes_gps_nettoyees', '1');
+        }
+        return count($ids);
+    }
+
+    /** Date d'effacement automatique d'une demande traitée (AAAA-MM-JJ), null tant qu'elle ne l'est pas. */
+    public static function effaceeLe(array $demande): ?string
+    {
+        return $demande['statut'] !== 'a_traiter' && !empty($demande['traite_le'])
+            ? date('Y-m-d', strtotime((string) $demande['traite_le']) + self::JOURS_GARDES * 86400) : null;
+    }
+
+    /** Photo gardée telle quelle (HEIC de l'iPhone…) : retire la position GPS, sans toucher à l'image. */
+    private static function nettoyerFichier(string $chemin, string $mime): void
+    {
+        if (!str_starts_with($mime, 'image/') || !is_file($chemin)) {
+            return;
+        }
+        $avant = (string) file_get_contents($chemin);
+        $apres = self::sansGps($avant);
+        if ($apres !== $avant) {
+            file_put_contents($chemin, $apres, LOCK_EX);
+        }
+    }
+
+    /**
+     * Met à zéro les positions GPS des blocs EXIF (et XMP) d'une photo, sans changer la longueur du fichier :
+     * les adresses internes d'un HEIC restent justes et l'image s'ouvre comme avant.
+     */
+    public static function sansGps(string $d): string
+    {
+        $total = strlen($d);
+        $tailles = [1 => 1, 2 => 1, 3 => 2, 4 => 4, 5 => 8, 6 => 1, 7 => 1, 8 => 2, 9 => 4, 10 => 8, 11 => 4, 12 => 8];
+        $pos = 0;
+        while (($pos = strpos($d, "Exif\0\0", $pos)) !== false) {
+            $base = $pos + 6;
+            $pos = $base;
+            $ordre = substr($d, $base, 4);
+            if ($ordre !== "II*\0" && $ordre !== "MM\0*") {
+                continue;
+            }
+            [$c, $l] = $ordre[0] === 'I' ? ['v', 'V'] : ['n', 'N'];
+            $court = static fn (int $o): int => $o >= 0 && $o + 2 <= $total ? unpack($c, $d, $o)[1] : 0;
+            $long = static fn (int $o): int => $o >= 0 && $o + 4 <= $total ? unpack($l, $d, $o)[1] : 0;
+            $zero = static function (int $o, int $n) use (&$d, $total): void {
+                if ($n > 0 && $o >= 0 && $o + $n <= $total) {
+                    $d = substr_replace($d, str_repeat("\0", $n), $o, $n);
+                }
+            };
+            $ifd = $base + $long($base + 4);
+            for ($i = 0, $n = $court($ifd); $i < $n; $i++) {
+                $e = $ifd + 2 + 12 * $i;
+                if ($court($e) !== 0x8825) {
+                    continue;
+                }
+                $gps = $base + $long($e + 8);
+                $ng = $court($gps);
+                if ($ng === 0 || $ng > 64) {
+                    continue;
+                }
+                for ($j = 0; $j < $ng; $j++) {
+                    $x = $gps + 2 + 12 * $j;
+                    $octets = ($tailles[$court($x + 2)] ?? 0) * $long($x + 4);
+                    if ($octets > 4 && $octets <= 4096) {
+                        $zero($base + $long($x + 8), $octets);
+                    }
+                }
+                $zero($gps, 2 + 12 * $ng);
+            }
+        }
+        return (string) preg_replace_callback('/(exif:GPS\w+(?:="|>))([^"<]*)/', static fn ($m) => $m[1] . str_repeat(' ', strlen($m[2])), $d);
     }
 
     private function cle(): string

@@ -53,9 +53,12 @@ switch ($cmd) {
         echo "Utilisateur créé : $email\n";
         break;
     case 'mdp':
-        $st = $pdo->prepare('UPDATE utilisateur SET mot_de_passe = ? WHERE email = ?');
-        $st->execute([password_hash(saisirMotDePasse(), PASSWORD_DEFAULT), $email]);
-        echo $st->rowCount() ? "Mot de passe modifié : $email\n" : "Utilisateur inconnu : $email\n";
+        $st = $pdo->prepare('SELECT id FROM utilisateur WHERE email = ?');
+        $st->execute([$email]);
+        if ($uid = (int) $st->fetchColumn()) {
+            (new Ascs\Web\Auth($pdo))->changerMotDePasse($uid, saisirMotDePasse());
+        }
+        echo $uid ? "Mot de passe modifié : $email\n" : "Utilisateur inconnu : $email\n";
         break;
     case 'desactiver':
     case 'activer':

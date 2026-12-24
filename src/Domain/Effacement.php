@@ -45,30 +45,10 @@ final class Effacement
         return $out;
     }
 
-    /** Sauvegarde de toute la base (y compris les tables gardées) en INSERT SQL compressés. Renvoie le nom du fichier. */
+    /** Sauvegarde de toute la base (y compris les tables gardées) avant effacement. Renvoie le nom du fichier. */
     public function sauvegarder(): string
     {
-        $dir = self::dossier();
-        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
-            throw new \RuntimeException('Impossible de créer storage/sauvegardes (droits d\'écriture ?).');
-        }
-        $nom = 'avant-effacement-' . date('Y-m-d-His') . '.sql.gz';
-        $gz = gzopen($dir . '/' . $nom, 'wb6');
-        if ($gz === false) {
-            throw new \RuntimeException('Impossible d\'écrire la sauvegarde.');
-        }
-        gzwrite($gz, '-- Sauvegarde ASCS du ' . date('d/m/Y H:i:s') . " avant effacement des données\n-- Restauration : importer ce fichier dans phpMyAdmin (base vidée au préalable).\nSET FOREIGN_KEY_CHECKS=0;\n");
-        foreach (array_keys(Schema::tables()) as $t) {
-            gzwrite($gz, "\n-- $t\n");
-            $st = $this->pdo->query('SELECT * FROM ' . $this->q($t));
-            while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-                $vals = array_map(fn ($v) => $v === null ? 'NULL' : (is_int($v) || is_float($v) ? (string) $v : $this->pdo->quote((string) $v)), $r);
-                gzwrite($gz, 'INSERT INTO `' . $t . '` (`' . implode('`, `', array_keys($r)) . '`) VALUES (' . implode(', ', $vals) . ");\n");
-            }
-        }
-        gzwrite($gz, "\nSET FOREIGN_KEY_CHECKS=1;\n");
-        gzclose($gz);
-        return $nom;
+        return (new Sauvegardes($this->pdo))->base('avant-effacement-' . date('Y-m-d-His') . '.sql.gz', 'avant effacement des données');
     }
 
     /** Efface tout (dans une transaction). @return array<string,int> lignes effacées par table */
@@ -104,7 +84,7 @@ final class Effacement
     public static function sauvegardes(): array
     {
         $out = [];
-        foreach (glob(self::dossier() . '/*.sql.gz') ?: [] as $f) {
+        foreach (array_merge(glob(self::dossier() . '/*.sql.gz') ?: [], glob(self::dossier() . '/*.zip') ?: []) as $f) {
             $out[] = ['nom' => basename($f), 'taille' => (int) filesize($f), 'date' => (int) filemtime($f)];
         }
         usort($out, static fn ($a, $b) => $b['date'] <=> $a['date']);

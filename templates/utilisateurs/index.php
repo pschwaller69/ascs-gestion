@@ -25,7 +25,9 @@
                 <form method="post" action="<?= e(url('/utilisateurs/' . $u['id'] . '/mot-de-passe')) ?>" class="en-ligne">
                     <?= csrf_field() ?>
                     <label class="visuellement-cache" for="mdp-<?= (int) $u['id'] ?>">Nouveau mot de passe pour <?= e($u['email']) ?></label>
-                    <input type="password" id="mdp-<?= (int) $u['id'] ?>" name="mot_de_passe" minlength="12" required autocomplete="new-password">
+                    <input type="password" id="mdp-<?= (int) $u['id'] ?>" name="mot_de_passe" minlength="12" required autocomplete="new-password" placeholder="Nouveau (12 car. min.)">
+                    <label class="visuellement-cache" for="mdpa-<?= (int) $u['id'] ?>">Votre mot de passe actuel, pour confirmer</label>
+                    <input type="password" id="mdpa-<?= (int) $u['id'] ?>" name="mot_de_passe_actuel" required autocomplete="current-password" placeholder="Votre mot de passe actuel">
                     <button type="submit" class="btn btn-petit">Changer</button>
                 </form>
             </td>
@@ -45,6 +47,7 @@
     <?php endforeach; ?>
     </tbody>
 </table></div>
+<p class="aide">Changer un mot de passe demande le vôtre, ferme les sessions ouvertes et oublie les ordinateurs de confiance du compte concerné, puis prévient la personne par mail.</p>
 <p class="aide">Double authentification : à chaque connexion, en plus du mot de passe, un code à 6 chiffres donné par une application du téléphone (Google Authenticator, Microsoft Authenticator…). « Exiger » : la personne enregistre son application à sa prochaine connexion et reçoit 10 codes de secours ; sa session en cours est fermée. « Réinitialiser » si elle a perdu ou changé de téléphone. « Se souvenir de cet ordinateur » évite le code pendant 30 jours sur un appareil (le mot de passe reste demandé) ; « Oublier les ordinateurs » l'annule, par exemple après un vol.</p>
 <h2>Comptes de test</h2>
 <form class="fiche" method="post" action="<?= e(url('/utilisateurs/mail-test')) ?>">

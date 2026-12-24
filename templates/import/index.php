@@ -50,7 +50,13 @@
     <button type="submit" class="btn btn-danger"><?= icon('x') ?> Effacer toutes les données</button>
 </form>
 <?php endif; ?>
+<h2 id="sauvegardes">Sauvegardes</h2>
+<?php if ($sauvegardeLe === null || $sauvegardeLe < date('Y-m-d', strtotime('-2 days'))): ?>
+<p class="flash flash-erreur" role="alert"><?= $sauvegardeLe === null ? 'Aucune sauvegarde automatique pour le moment : la première se fait dans les minutes qui suivent la mise à jour (après 3 h du matin).' : 'Dernière sauvegarde automatique le ' . e(dfr($sauvegardeLe)) . '.' ?> Si cela dure, vérifiez la tâche planifiée bin/envois.php et le journal des erreurs.</p>
+<?php else: ?>
+<p>Dernière sauvegarde automatique : <strong><?= e(dfr($sauvegardeLe)) ?></strong>.</p>
+<?php endif; ?>
+<p class="aide">Chaque nuit, toute la base (14 jours gardés) et les fichiers (logo, signature, pièces des mailings ; 3 jours gardés). Ces copies sont sur le même serveur que l'application : téléchargez-en une de temps en temps et rangez-la ailleurs, dans un endroit protégé, car elle contient toutes les données des adhérents.</p>
 <?php if ($sauvegardes): ?>
-<h3>Sauvegardes avant effacement</h3>
-<ul><?php foreach (array_slice($sauvegardes, 0, 5) as $s): ?><li><a href="<?= e(url('/import/sauvegarde', ['nom' => $s['nom']])) ?>"><?= e($s['nom']) ?></a> <span class="aide">(<?= e(number_format($s['taille'] / 1024, 0, ',', ' ')) ?> Ko)</span></li><?php endforeach; ?></ul>
+<ul><?php foreach (array_slice($sauvegardes, 0, 25) as $s): ?><li><a href="<?= e(url('/import/sauvegarde', ['nom' => $s['nom']])) ?>"><?= e($s['nom']) ?></a> <span class="aide">(<?= e(number_format($s['taille'] / 1024, 0, ',', ' ')) ?> Ko)</span></li><?php endforeach; ?></ul>
 <?php endif; ?>

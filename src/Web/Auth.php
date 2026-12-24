@@ -86,11 +86,44 @@ final class Auth
         $_SESSION = [];
         $_SESSION['uid'] = $uid;
         $_SESSION['last'] = time();
+        $st = $this->pdo->prepare('SELECT mot_de_passe FROM utilisateur WHERE id = ?');
+        $st->execute([$uid]);
+        $_SESSION['mdp'] = self::empreinte((string) $st->fetchColumn());
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
         if ($doubleAuth) {
             $_SESSION['2fa_ok'] = true;
             $_SESSION['2fa_le'] = (new DoubleAuth($this->pdo))->etat($uid)['active_le'];
         }
+    }
+
+    /** Empreinte du mot de passe (haché) gardée en session : elle change avec lui, ce qui ferme les sessions ouvertes. */
+    public static function empreinte(string $hache): string
+    {
+        return hash('sha256', 'session|' . $hache);
+    }
+
+    /** Mot de passe actuel redemandé avant une action sensible ; les erreurs comptent comme des connexions ratées. */
+    public function confirmer(int $uid, string $motDePasse): bool
+    {
+        $st = $this->pdo->prepare('SELECT email, mot_de_passe FROM utilisateur WHERE id = ? AND actif = 1');
+        $st->execute([$uid]);
+        $u = $st->fetch();
+        if (!$u || $this->bloque((string) $u['email'], self::ip())) {
+            return false;
+        }
+        if (password_verify($motDePasse, (string) $u['mot_de_passe'])) {
+            return true;
+        }
+        $this->pdo->prepare('INSERT INTO tentative_connexion (email, ip, date_tentative) VALUES (?,?,?)')
+            ->execute([$u['email'], self::ip(), date('Y-m-d H:i:s')]);
+        return false;
+    }
+
+    /** Change le mot de passe d'un compte : ses sessions ouvertes et ses ordinateurs de confiance ne valent plus. */
+    public function changerMotDePasse(int $uid, string $motDePasse): void
+    {
+        $this->pdo->prepare('UPDATE utilisateur SET mot_de_passe = ? WHERE id = ?')->execute([password_hash($motDePasse, PASSWORD_DEFAULT), $uid]);
+        (new DoubleAuth($this->pdo))->oublierAppareils($uid);
     }
 
     /** Retient cet appareil pour le compte (cookie HttpOnly, 30 jours). */

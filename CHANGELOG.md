@@ -3,6 +3,16 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.41.0
+
+Corrections du contrôle complet du 24/12/2026.
+
+- Mot de passe d'un compte du bureau changé : ses sessions ouvertes se ferment et ses ordinateurs de confiance sont oubliés (avant, une session déjà ouverte restait valable). Le mot de passe actuel de la personne connectée est demandé, et le titulaire du compte est prévenu par mail.
+- Sauvegarde automatique chaque nuit après 3 h (bin/envois.php, déjà lancé toutes les 5 minutes) : toute la base (14 jours gardés), logo, signature et pièces des mailings (3 jours gardés), dans storage/sauvegardes. Liste, date de la dernière et téléchargement en bas de la page Import WinDev. Le fichier SQL s'importe maintenant tel quel (il crée les tables absentes et remplace leur contenu). À copier aussi hors du serveur.
+- Cartes PASS'Région : photo et code effacés automatiquement 90 jours après le traitement de la demande, ou tout de suite avec « Effacer maintenant » sur la demande. Position GPS retirée des photos HEIC (iPhone), y compris celles déjà reçues.
+- Feuille des tarifs (A4) : les listes « Réduction » et « Activités » fonctionnent (leur script était bloqué par la politique de sécurité).
+- Test `tests/controle.php`.
+
 ## 0.40.0
 
 - Pages des animateurs, des cours et des contrôleurs installables sur le téléphone (demande de Patrick du 17/12/2026) : bandeau « Installer sur votre téléphone » en haut de la liste. Android (Chrome, Edge, Samsung) : bouton « Installer » qui ouvre la fenêtre d'installation du téléphone ; iPhone/iPad : explications (Partager > Sur l'écran d'accueil) ; autres navigateurs : explications par le menu. Rien sur ordinateur ni une fois installée ; « Plus tard » masque le bandeau 14 jours.

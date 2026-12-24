@@ -15,14 +15,14 @@ $dateLongue = static function (?string $iso) use ($mois): string {
 ?>
 <form class="ne-pas-imprimer filtres feuille-reglages" method="get">
     <label>Réduction
-        <select name="reduction" onchange="this.form.submit()">
+        <select name="reduction" data-autosubmit>
             <option value="">Sans réduction (tarifs normaux seuls)</option>
             <?php foreach ($reductions as $r): ?>
                 <option value="<?= e($r['id']) ?>"<?= $reduction && $reduction['id'] === $r['id'] ? ' selected' : '' ?>><?= e($r['libelle']) ?> — −<?= e(Reductions::pct($r['pourcentage'])) ?> % dès le <?= e(dfr($r['du'])) ?></option>
             <?php endforeach; ?>
         </select></label>
     <label>Activités
-        <select name="activites" onchange="this.form.submit()">
+        <select name="activites" data-autosubmit>
             <option value="ouvertes"<?= $choix === 'ouvertes' ? ' selected' : '' ?>>Ouvertes à l'inscription en ligne</option>
             <option value="saison"<?= $choix === 'saison' ? ' selected' : '' ?>>Avec des inscrits en <?= e($saison['titre']) ?></option>
         </select></label>

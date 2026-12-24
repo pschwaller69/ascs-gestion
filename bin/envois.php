@@ -63,3 +63,22 @@ try {
 } catch (PDOException) {
     // table pas encore créée
 }
+
+// Sauvegarde quotidienne de la base et des fichiers, à partir de 3 h (voir Ascs\Domain\Sauvegardes)
+try {
+    if ($sv = (new Ascs\Domain\Sauvegardes($pdo))->tache()) {
+        echo date('Y-m-d H:i:s'), ' sauvegarde : ', $sv['base'], $sv['fichiers'] ? ', ' . $sv['fichiers'] : '', "\n";
+    }
+} catch (Throwable $e) {
+    Ascs\Web\Erreurs::consigner($e);
+    echo date('Y-m-d H:i:s'), ' sauvegarde en échec : ', $e->getMessage(), "\n";
+}
+
+// Cartes PASS'Région : photo et code effacés après le délai (voir Ascs\Domain\CartesPass::purger)
+try {
+    if ($nc = (new Ascs\Domain\CartesPass($pdo))->purger()) {
+        echo date('Y-m-d H:i:s'), " cartes PASS'Région effacées : $nc\n";
+    }
+} catch (Throwable $e) {
+    Ascs\Web\Erreurs::consigner($e);
+}

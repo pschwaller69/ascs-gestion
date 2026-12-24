@@ -158,6 +158,20 @@ final class DemandeController
         return (string) file_get_contents($c['fichier']);
     }
 
+    /** Carte utilisée : photo et code effacés sans attendre le délai. */
+    public function effacerCarte(array $p): void
+    {
+        $id = (int) $p['id'];
+        $d = $this->dem->trouver($id);
+        if (!$d || $d['statut'] === 'a_traiter' || ($_POST['confirme'] ?? '') !== '1') {
+            $this->app->flash('erreur', 'Carte non effacée : traitez d\'abord la demande et cochez la confirmation.');
+        } else {
+            (new \Ascs\Domain\CartesPass($this->app->pdo))->supprimer($id);
+            $this->app->flash('ok', 'Photo et code de la carte effacés.');
+        }
+        $this->app->redirect('/demandes/' . $id);
+    }
+
     public function refuser(array $p): void
     {
         $ok = $this->dem->refuser((int) $p['id'], $this->par());

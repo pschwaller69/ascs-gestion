@@ -46,9 +46,18 @@ final class App
                 $_SESSION = [];
                 session_regenerate_id(true);
             } else {
-                $st = $app->pdo->prepare('SELECT id, email, nom FROM utilisateur WHERE id = ? AND actif = 1');
+                $st = $app->pdo->prepare('SELECT id, email, nom, mot_de_passe FROM utilisateur WHERE id = ? AND actif = 1');
                 $st->execute([(int) $_SESSION['uid']]);
                 $app->user = $st->fetch() ?: null;
+                // Mot de passe changé depuis l'ouverture de la session : session fermée (sessions d'avant 0.41.0 : empreinte notée au passage)
+                if ($app->user !== null) {
+                    $empreinte = Auth::empreinte((string) $app->user['mot_de_passe']);
+                    unset($app->user['mot_de_passe']);
+                    $_SESSION['mdp'] ??= $empreinte;
+                    if (!hash_equals((string) $_SESSION['mdp'], $empreinte)) {
+                        $app->user = null;
+                    }
+                }
                 // Double authentification exigée depuis l'ouverture de la session, ou réinitialisée (téléphone perdu) : session fermée
                 if ($app->user !== null) {
                     try {

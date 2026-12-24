@@ -70,7 +70,7 @@ final class ImportController
         return $this->app->render('import/index', [
             'bascule' => $this->bascule(), 'dernier' => $dernier, 'tables' => Importer::FILES,
             'uploadMax' => ini_get('upload_max_filesize'), 'postMax' => ini_get('post_max_size'),
-            'aEffacer' => $this->bascule() ? [] : (new Effacement($this->app->pdo))->comptes(), 'sauvegardes' => Effacement::sauvegardes(),
+            'aEffacer' => $this->bascule() ? [] : (new Effacement($this->app->pdo))->comptes(), 'sauvegardes' => Effacement::sauvegardes(), 'sauvegardeLe' => Parametres::get($this->app->pdo, 'sauvegarde_le'),
         ], 'Import WinDev', 'parametrage');
     }
 
@@ -218,11 +218,11 @@ final class ImportController
     {
         $nom = basename((string) ($_GET['nom'] ?? ''));
         $f = Effacement::dossier() . '/' . $nom;
-        if (!preg_match('/^[a-z0-9-]+\.sql\.gz$/', $nom) || !is_file($f)) {
+        if (!preg_match('/^[a-z0-9-]+\.(sql\.gz|zip)$/', $nom) || !is_file($f)) {
             $this->app->flash('erreur', 'Sauvegarde introuvable.');
             $this->app->redirect('/import');
         }
-        header('Content-Type: application/gzip');
+        header('Content-Type: ' . (str_ends_with($nom, '.zip') ? 'application/zip' : 'application/gzip'));
         header('Content-Disposition: attachment; filename="' . $nom . '"');
         return (string) file_get_contents($f);
     }

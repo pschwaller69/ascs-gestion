@@ -34,6 +34,10 @@ $rillieuxDemande = Ascs\Domain\Tarifs::habitantRillieux($d['ville'] ?? null, $d[
             <tr><th>Carte PASS'Région</th><td>
                 <?php if (!empty($carte['fichier'])): ?><a href="<?= e(url('/demandes/' . $d['id'] . '/carte')) ?>" target="_blank" rel="noopener"><?php if (str_starts_with((string) $carte['mime'], 'image/') && !in_array($carte['mime'], ['image/heic', 'image/heif'], true)): ?><img src="<?= e(url('/demandes/' . $d['id'] . '/carte')) ?>" alt="Carte PASS'Région envoyée" class="vignette-carte"><?php else: ?>Voir la carte envoyée<?php endif; ?></a><br><?php else: ?>Pas de photo : carte à montrer au bureau.<br><?php endif; ?>
                 Code : <?= !empty($carte['code']) ? '<strong class="code-carte">' . e($carte['code']) . '</strong>' : 'non indiqué' ?>
+                <?php if (!empty($carte['fichier']) || !empty($carte['code'])): $eff = \Ascs\Domain\CartesPass::effaceeLe($d); ?>
+                <p class="aide"><?= $eff !== null ? 'Photo et code effacés automatiquement le ' . e(dfr($eff)) . '.' : 'Photo et code effacés ' . \Ascs\Domain\CartesPass::JOURS_GARDES . ' jours après le traitement de la demande.' ?></p>
+                <?php if ($eff !== null): ?><form method="post" action="<?= e(url('/demandes/' . $d['id'] . '/carte/effacer')) ?>"><?= csrf_field() ?><label class="coche"><input type="checkbox" name="confirme" value="1" required> <span>L'aide est demandée, la carte ne sert plus</span></label> <button type="submit" class="btn btn-petit btn-danger">Effacer maintenant</button></form><?php endif; ?>
+                <?php endif; ?>
             </td></tr>
             <?php endif; ?>
             <tr><th>Règlement prévu</th><td><?= e(preg_replace('/^Règlement prévu : | ; assurance.*$/u', '', Ascs\Domain\Bulletin::resumeReglement($c))) ?>
