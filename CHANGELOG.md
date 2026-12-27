@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.42.1
+
+- Contrôle des soldes : fait jour par jour. L'ordre des opérations dans une même journée ne déclenche plus de fausse alerte, y compris pour une opération ajoutée après coup.
+
 ## 0.42.0
 
 - Accueil : alerte pour télécharger les relevés de la banque avant qu'ils deviennent payants (demande de Patrick du 27/12/2026). La banque ne laisse télécharger que les opérations récentes : 60 jours par défaut, réglable sur la page Importer un relevé. Orange à la moitié du délai, rouge aux trois quarts ; elle disparaît quand un relevé récent du compte est lu ou importé, ou avec « Rien de nouveau ».

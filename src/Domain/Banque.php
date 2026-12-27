@@ -722,13 +722,21 @@ final class Banque
         foreach ($this->comptes() as $c) {
             $st = $this->pdo->prepare('SELECT id, date_operation, valeur, solde, libelle FROM compte WHERE ' . self::dans($c['numero']) . ' AND solde IS NOT NULL ORDER BY date_operation, id');
             $st->execute(self::numeros($c['numero']));
-            $prec = null;
+            // Jour par jour : l'ordre des lignes dans une journée ne compte pas (opération ajoutée après coup, par exemple).
+            $jours = [];
             foreach ($st->fetchAll() as $l) {
-                if ($prec !== null && abs((float) $prec['solde'] + (float) $l['valeur'] - (float) $l['solde']) > 0.005
-                    && (!$saisonId || $this->saisonDe((string) $l['date_operation']) === $saisonId)) {
-                    $soldes[] = $l + ['numero_compte' => $c['numero'], 'attendu' => (float) $prec['solde'] + (float) $l['valeur'], 'precedent' => $prec['date_operation']];
+                $jours[substr((string) $l['date_operation'], 0, 10)][] = $l;
+            }
+            $prec = null;
+            foreach ($jours as $jour => $ls) {
+                $somme = array_sum(array_map(static fn ($l) => (float) $l['valeur'], $ls));
+                $fin = end($ls);
+                $attendu = $prec === null ? null : round($prec['solde'] + $somme, 2);
+                $juste = $attendu === null ? [] : array_filter($ls, static fn ($l) => abs((float) $l['solde'] - $attendu) <= 0.005);
+                if ($attendu !== null && !$juste && (!$saisonId || $this->saisonDe($jour) === $saisonId)) {
+                    $soldes[] = $fin + ['numero_compte' => $c['numero'], 'attendu' => $attendu, 'precedent' => $prec['jour']];
                 }
-                $prec = $l;
+                $prec = ['solde' => $juste ? $attendu : (float) $fin['solde'], 'jour' => $jour];
             }
         }
         $st = $this->pdo->prepare('SELECT r.*, (SELECT COALESCE(SUM(c.montant),0) FROM remise_cheque c WHERE c.remise_id = r.id) AS total FROM remise r WHERE r.compte_id IS NULL AND r.date_depot IS NOT NULL ORDER BY r.date_depot DESC');

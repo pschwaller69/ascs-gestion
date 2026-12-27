@@ -91,6 +91,11 @@ $check('mêmes lignes par l\'ancien et le nouveau numéro', count($b->lignes('20
 $cp = $b->comptable(['du' => '2025-09-01', 'au' => '2026-08-31', 'cle' => 's24', 'libelle' => '']);
 $check('export du comptable : comptes actuels seulement', array_column($cp['comptes'], 'numero') === ['21178301', '21178308', '21178309'], json_encode(array_column($cp['comptes'], 'numero')));
 $check('contrôle : trou entre ancien et nouveau numéro signalé', (bool) array_filter($b->controles(null)['soldes'], static fn ($x) => $x['numero_compte'] === '21178309'));
+$b->importer('55555555', Banque::lire($csv(['01/09/2026;01/09/2026;;100,00;A;100,00', '02/09/2026;02/09/2026;-10,00;;B;90,00', '02/09/2026;02/09/2026;-5,00;;D;65,00', '03/09/2026;03/09/2026;-5,00;;E;60,00']))['lignes']);
+$trous = static fn () => count(array_filter($b->controles(null)['soldes'], static fn ($x) => $x['numero_compte'] === '55555555'));
+$check('opération manquante dans la journée : signalée', $trous() === 1);
+$b->importer('55555555', Banque::lire($csv(['02/09/2026;02/09/2026;-20,00;;C;70,00']))['lignes']);
+$check('opération ajoutée après coup : plus rien à signaler', $trous() === 0);
 $check('remises : comptes actuels seulement', !array_intersect((new \Ascs\Domain\Remises($pdo))->comptesBancaires(), ['20351008', '20351009']));
 
 echo "Remises de chèques dans l'aperçu\n";
