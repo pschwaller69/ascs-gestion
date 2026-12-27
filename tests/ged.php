@@ -158,6 +158,7 @@ $check('OCR : fournisseur, date et total gardés', $q("SELECT fournisseur FROM g
     && (float) $q("SELECT montant FROM ged_montant WHERE item_id = 'f-scanA' AND montant = 48.30") === 48.3);
 $check('OCR : relevés et chèques jamais envoyés', !$q("SELECT 1 FROM ged_ocr WHERE item_id IN ('f-extrait', 'f-chq')"));
 $check('deltaLink gardé', str_contains((string) \Ascs\Parametres::get($pdo, 'ged_delta'), 'token=fin'));
+$check('lecture complète notée', \Ascs\Parametres::get($pdo, 'ged_complet') === 'oui');
 
 echo "Rapprochement\n";
 $pdo->exec("INSERT INTO saison (id, titre, date_debut, date_fin) VALUES (1, '2026-2027', '2026-09-01', '2027-08-31')");

@@ -7,6 +7,7 @@ $non = array_filter($lignes, static fn ($x) => !$x['cheques']);
 <?php if (!$lignes): ?><p class="vide">Toutes les remises de chèques du relevé sont ventilées.</p><?php endif; ?>
 <?php if ($ok): ?>
 <h2>Retrouvées <small class="aide">(<?= count($ok) ?>)</small></h2>
+<p class="aide">Une seule section : cochée d'avance. Plusieurs sections (« à vérifier ») : le montant est juste, mais ouvrez la liste des chèques et cochez si ce sont les bons.</p>
 <form method="post" action="<?= e(url('/remises/retrouver')) ?>">
     <?= csrf_field() ?>
     <div class="table-cadre"><table>
@@ -14,12 +15,12 @@ $non = array_filter($lignes, static fn ($x) => !$x['cheques']);
         <tbody>
         <?php foreach ($ok as $x): $l = $x['ligne']; ?>
             <tr>
-                <td><input type="checkbox" name="lignes[]" value="<?= (int) $l['id'] ?>" checked aria-label="Valider la remise de <?= e(money($l['credit'])) ?> du <?= e(dfr($l['date_operation'])) ?>"></td>
+                <td><input type="checkbox" name="lignes[]" value="<?= (int) $l['id'] ?>" <?= attr(count($x['sections']) === 1, 'checked') ?> aria-label="Valider la remise de <?= e(money($l['credit'])) ?> du <?= e(dfr($l['date_operation'])) ?>"></td>
                 <td><?= e(dfr($l['date_operation'])) ?></td>
                 <td><a href="<?= e(url('/banque/ligne/' . $l['id'])) ?>"><?= e($l['libelle']) ?></a></td>
                 <td class="num"><?= e(money($l['credit'])) ?></td>
                 <td><details><summary><?= count($x['cheques']) ?>, posés le <?= e(dfr($x['date'])) ?></summary><ul><?php foreach ($x['cheques'] as $c): ?><li><?= e(trim($c['nom'] . ' ' . $c['prenom'])) ?> · <?= e($c['section']) ?> · <?= e(money($c['montant'])) ?></li><?php endforeach; ?></ul></details></td>
-                <td><?php foreach ($x['sections'] as $s => $m): ?><?= e($s) ?> : <?= e(money($m)) ?><br><?php endforeach; ?></td>
+                <td><?php foreach ($x['sections'] as $s => $m): ?><?= e($s) ?> : <?= e(money($m)) ?><br><?php endforeach; ?><?= count($x['sections']) > 1 ? '<span class="pastille pastille-reste">à vérifier</span>' : '' ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

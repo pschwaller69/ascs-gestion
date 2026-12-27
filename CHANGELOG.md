@@ -3,6 +3,11 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.43.1
+
+- Justificatifs : après « Effacer toutes les données », l'index SharePoint ne reprenait que les documents modifiés depuis (37 au lieu de plus de 800). Il est maintenant relu en entier, une fois, au prochain passage de la tâche planifiée.
+- Remises passées en banque : seules les remises d'une seule section sont cochées d'avance ; celles de plusieurs sections sont marquées « à vérifier ».
+
 ## 0.43.0
 
 - Remises passées en banque (Règlement > Remise de chèques) : les lignes « REM CHQ » du relevé sans remise sont rapprochées des chèques saisis (même date de pose, regroupés par section principale, montant exact, une seule possibilité). Après validation, les remises sont créées avec leur numéro de bordereau et les lignes ventilées par section. Lien sur chaque ligne « REM CHQ » à ventiler.

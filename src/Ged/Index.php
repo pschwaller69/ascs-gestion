@@ -244,6 +244,12 @@ final class Index
     /** Lecture des changements depuis le dernier passage (tout, la première fois). */
     private function delta(string $drive): int
     {
+        // Suite gardée sans lecture complète connue (index effacé avec les données, par exemple) : tout relire une fois,
+        // sinon seuls les documents modifiés depuis seraient indexés.
+        if (Parametres::get($this->pdo, 'ged_complet') === null) {
+            Parametres::set($this->pdo, 'ged_delta', null);
+            Parametres::set($this->pdo, 'ged_complet', 'en cours');
+        }
         $url = Parametres::get($this->pdo, 'ged_delta')
             ?: '/drives/' . rawurlencode($drive) . '/root/delta?$select=id,name,parentReference,file,folder,size,lastModifiedDateTime,webUrl,deleted,root';
         $n = 0;
@@ -303,6 +309,7 @@ final class Index
             }
             if (!empty($r['@odata.deltaLink'])) {
                 Parametres::set($this->pdo, 'ged_delta', (string) $r['@odata.deltaLink']);
+                Parametres::set($this->pdo, 'ged_complet', 'oui');
             }
             break;
         }
