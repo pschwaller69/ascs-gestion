@@ -167,10 +167,12 @@ final class Remises
     }
 
     /** @return list<string> comptes bancaires connus, le plus utilisé pour les remises en premier */
-    public function comptesBancaires(): array
+    public function comptesBancaires(?string $garder = null): array
     {
-        return $this->pdo->query("SELECT numero_compte FROM compte GROUP BY numero_compte
+        $tous = $this->pdo->query("SELECT numero_compte FROM compte GROUP BY numero_compte
             ORDER BY SUM(CASE WHEN libelle LIKE 'REM CHQ%' THEN 1 ELSE 0 END) DESC, COUNT(*) DESC")->fetchAll(PDO::FETCH_COLUMN);
+        // Anciens numéros remplacés par l'actuel ; celui d'une remise déjà enregistrée reste proposé sur sa fiche.
+        return array_values(array_unique(array_map(static fn ($n) => (string) $n === (string) $garder ? (string) $n : Banque::actuel((string) $n), $tous)));
     }
 
     private function modifiable(array $r): void

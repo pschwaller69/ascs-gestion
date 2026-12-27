@@ -77,7 +77,7 @@ final class GedController
     {
         $b = new Banque($this->app->pdo);
         $comptes = $b->comptes();
-        $numero = (string) ($_GET['compte'] ?? ($comptes[0]['numero'] ?? ''));
+        $numero = Banque::actuel((string) ($_GET['compte'] ?? ($comptes[0]['numero'] ?? '')));
         $periodes = $b->periodes();
         $cle = (string) ($_GET['p'] ?? ('s' . $this->app->saisonId()));
         $periode = $b->periode($cle) ?? ($periodes[0] ?? null);

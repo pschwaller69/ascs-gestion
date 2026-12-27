@@ -3,6 +3,12 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.41.1
+
+- Compte bancaire : les trois comptes de la banque, au lieu de cinq (demande de Patrick du 27/12/2026). Les numéros changés par la banque en juin 2026 (20351001, 20351008, 20351009) sont regroupés avec les actuels (21178301, 21178308, 21178309) : historique, solde, import, contrôle, justificatifs, remises et export du comptable. Les lignes gardent leur numéro d'origine, donc rien à refaire après un import WinDev.
+- Noms par défaut : Compte courant, Livret Bleu, Livret OBNL Triplex (modifiables avec « Nommer ce compte »).
+- Le contrôle des soldes compare aussi la fin de l'ancien numéro et le début du nouveau : une période jamais importée apparaît.
+
 ## 0.41.0
 
 Corrections du contrôle complet du 24/12/2026.

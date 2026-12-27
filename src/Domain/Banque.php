@@ -12,25 +12,60 @@ use PDO;
  */
 final class Banque
 {
+    /** Numéros changés par la banque (juin 2026) : ancien => actuel. Un seul compte à l'écran, les lignes gardent leur numéro d'origine. */
+    public const ANCIENS = ['20351001' => '21178301', '20351008' => '21178308', '20351009' => '21178309'];
+
+    /** Noms proposés tant que le bureau n'en a pas choisi d'autres. */
+    private const NOMS = ['21178301' => 'Compte courant', '21178308' => 'Livret Bleu', '21178309' => 'Livret OBNL Triplex'];
+
     private ?RegleBanque $regles = null;
 
     public function __construct(private readonly PDO $pdo)
     {
     }
 
-    /** @return list<array{numero:string,lignes:int,solde:?float,derniere:?string,nom:string}> */
+    /** Numéro actuel d'un compte (lui-même s'il n'a pas changé). */
+    public static function actuel(string $numero): string
+    {
+        return self::ANCIENS[$numero] ?? $numero;
+    }
+
+    /** Tous les numéros d'un compte : l'actuel, puis les anciens. @return non-empty-list<string> */
+    public static function numeros(string $numero): array
+    {
+        $n = self::actuel($numero);
+        return array_map('strval', array_merge([$n], array_keys(self::ANCIENS, $n, true)));
+    }
+
+    /** « numero_compte IN (?, …) » pour tous les numéros d'un compte. */
+    private static function dans(string $numero, string $colonne = 'numero_compte'): string
+    {
+        return $colonne . ' IN (' . implode(',', array_fill(0, count(self::numeros($numero)), '?')) . ')';
+    }
+
+    /** Comptes de la banque, anciens numéros regroupés. @return list<array{numero:string,anciens:list<string>,lignes:int,solde:?float,derniere:?string,nom:string}> */
     public function comptes(): array
     {
         $noms = json_decode((string) (\Ascs\Parametres::get($this->pdo, 'banque_noms') ?? ''), true) ?: [];
         $out = [];
+        // Tri par dernière opération : la première ligne lue de chaque compte est la plus récente.
         foreach ($this->pdo->query('SELECT numero_compte, COUNT(*) AS n, MAX(date_operation) AS d FROM compte GROUP BY numero_compte ORDER BY MAX(date_operation) DESC')->fetchAll() as $r) {
-            $st = $this->pdo->prepare('SELECT solde FROM compte WHERE numero_compte = ? ORDER BY date_operation DESC, id DESC LIMIT 1');
-            $st->execute([$r['numero_compte']]);
-            $s = $st->fetchColumn();
-            $out[] = ['numero' => (string) $r['numero_compte'], 'lignes' => (int) $r['n'], 'derniere' => $r['d'], 'solde' => $s === false || $s === null ? null : (float) $s,
-                'nom' => (string) ($noms[$r['numero_compte']] ?? '')];
+            $lu = (string) $r['numero_compte'];
+            $n = self::actuel($lu);
+            $out[$n] ??= ['numero' => $n, 'anciens' => [], 'lignes' => 0, 'derniere' => $r['d'], 'solde' => null, 'nom' => (string) ($noms[$n] ?? self::NOMS[$n] ?? '')];
+            $out[$n]['lignes'] += (int) $r['n'];
+            if ($lu !== $n) {
+                $out[$n]['anciens'][] = $lu;
+            }
         }
-        return $out;
+        foreach ($out as $n => &$c) {
+            $st = $this->pdo->prepare('SELECT solde FROM compte WHERE ' . self::dans((string) $n) . ' ORDER BY date_operation DESC, id DESC LIMIT 1');
+            $st->execute(self::numeros((string) $n));
+            $s = $st->fetchColumn();
+            $c['solde'] = $s === false || $s === null ? null : (float) $s;
+        }
+        unset($c);
+        return array_values($out);
     }
 
     public function nommer(string $numero, string $nom): void
@@ -96,8 +131,8 @@ final class Banque
     /** Nombre d'opérations d'un compte sur une période. */
     public function nbOperations(string $numero, array $p): int
     {
-        $st = $this->pdo->prepare('SELECT COUNT(*) FROM compte WHERE numero_compte = ? AND date_operation >= ? AND date_operation <= ?');
-        $st->execute([$numero, $p['du'], $p['au'] . ' 23:59:59']);
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM compte WHERE ' . self::dans($numero) . ' AND date_operation >= ? AND date_operation <= ?');
+        $st->execute([...self::numeros($numero), $p['du'], $p['au'] . ' 23:59:59']);
         return (int) $st->fetchColumn();
     }
 
@@ -114,8 +149,8 @@ final class Banque
      */
     public function lignes(string $numero, ?array $periode, string $filtre = '', string $q = ''): array
     {
-        $w = ['c.numero_compte = ?'];
-        $a = [$numero];
+        $w = [self::dans($numero, 'c.numero_compte')];
+        $a = self::numeros($numero);
         if ($periode) {
             $w[] = 'c.date_operation >= ? AND c.date_operation <= ?';
             $a[] = $periode['du'];
@@ -509,6 +544,13 @@ final class Banque
         if ($f !== null && !self::memeCompte($f, $numero)) {
             $out[] = sprintf('Le nom du fichier indique le compte %s, mais le compte choisi est %s.', $f, $numero);
         }
+        // Lignes déjà là sous l'ancien numéro du même compte : normal, pas d'alerte.
+        foreach ($apercu as &$l) {
+            if ($l['ailleurs'] !== null && self::actuel((string) $l['ailleurs']) === self::actuel($numero)) {
+                $l['ailleurs'] = null;
+            }
+        }
+        unset($l);
         $ailleurs = array_unique(array_filter(array_column($apercu, 'ailleurs')));
         if ($ailleurs) {
             $out[] = sprintf('%d opération(s) du fichier sont déjà enregistrées sur le compte %s : elles ne seront pas importées.',
@@ -517,8 +559,8 @@ final class Banque
         $ici = count(array_filter($apercu, static fn ($l) => $l['deja'] && $l['ailleurs'] === null));
         $dates = array_column($apercu, 'date');
         if ($ici === 0 && $dates) {
-            $st = $this->pdo->prepare('SELECT COUNT(*) FROM compte WHERE numero_compte = ? AND date_operation BETWEEN ? AND ?');
-            $st->execute([$numero, min($dates), max($dates)]);
+            $st = $this->pdo->prepare('SELECT COUNT(*) FROM compte WHERE ' . self::dans($numero) . ' AND date_operation BETWEEN ? AND ?');
+            $st->execute([...self::numeros($numero), min($dates), max($dates)]);
             $n = (int) $st->fetchColumn();
             if ($n > 0) {
                 $out[] = sprintf('Aucune opération du fichier n\'est connue sur le compte %s, qui a pourtant %d opération(s) sur la même période.', $numero, $n);
@@ -590,18 +632,18 @@ final class Banque
             $noms[$c['numero']] = $c['nom'];
         }
         $tous = array_map('strval', array_keys($noms));
-        $numeros = array_values(array_intersect(array_map('strval', $numeros) ?: $tous, $tous));
+        $numeros = array_values(array_unique(array_intersect(array_map(self::actuel(...), array_map('strval', $numeros)) ?: $tous, $tous)));
         sort($numeros);
         $fin = $p['au'] . ' 23:59:59';
         $out = ['periode' => $p, 'comptes' => [], 'journal' => [], 'ventilation' => [], 'categories' => [], 'sections' => [], 'a_justifier' => [], 'internes' => 0.0];
         $det = $this->pdo->prepare('SELECT d.valeur, d.observation, d.libelle, sp.titre AS section, t.libelle AS categorie FROM detail_compte d
             LEFT JOIN section_principale sp ON sp.id = d.section_principale_id LEFT JOIN type_compte t ON t.id = d.type_compte_id WHERE d.compte_id = ? ORDER BY d.id');
         foreach ($numeros as $n) {
-            $st = $this->pdo->prepare('SELECT solde FROM compte WHERE numero_compte = ? AND date_operation < ? AND solde IS NOT NULL ORDER BY date_operation DESC, id DESC LIMIT 1');
-            $st->execute([$n, $p['du']]);
+            $st = $this->pdo->prepare('SELECT solde FROM compte WHERE ' . self::dans($n) . ' AND date_operation < ? AND solde IS NOT NULL ORDER BY date_operation DESC, id DESC LIMIT 1');
+            $st->execute([...self::numeros($n), $p['du']]);
             $ouv = $st->fetchColumn();
-            $st = $this->pdo->prepare('SELECT * FROM compte WHERE numero_compte = ? AND date_operation >= ? AND date_operation <= ? ORDER BY date_operation, id');
-            $st->execute([$n, $p['du'], $fin]);
+            $st = $this->pdo->prepare('SELECT * FROM compte WHERE ' . self::dans($n) . ' AND date_operation >= ? AND date_operation <= ? ORDER BY date_operation, id');
+            $st->execute([...self::numeros($n), $p['du'], $fin]);
             $ops = $st->fetchAll();
             if ($ouv === false && $ops && $ops[0]['solde'] !== null) {
                 $ouv = (float) $ops[0]['solde'] - (float) $ops[0]['valeur'];
@@ -678,8 +720,8 @@ final class Banque
         // Continuité des soldes : solde précédent + opération = solde (repère les lignes manquantes à l'import)
         $soldes = [];
         foreach ($this->comptes() as $c) {
-            $st = $this->pdo->prepare('SELECT id, date_operation, valeur, solde, libelle FROM compte WHERE numero_compte = ? AND solde IS NOT NULL ORDER BY date_operation, id');
-            $st->execute([$c['numero']]);
+            $st = $this->pdo->prepare('SELECT id, date_operation, valeur, solde, libelle FROM compte WHERE ' . self::dans($c['numero']) . ' AND solde IS NOT NULL ORDER BY date_operation, id');
+            $st->execute(self::numeros($c['numero']));
             $prec = null;
             foreach ($st->fetchAll() as $l) {
                 if ($prec !== null && abs((float) $prec['solde'] + (float) $l['valeur'] - (float) $l['solde']) > 0.005

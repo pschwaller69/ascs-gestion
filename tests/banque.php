@@ -81,6 +81,17 @@ $r = $b->importer('21178308', Banque::lire($interets)['lignes']);
 $check('rien d\'importé en double sur 21178308', $r['ajoutees'] === 0, json_encode($r));
 $check('même montant sur un autre compte mais solde différent : pas un doublon',
     !$b->preparer('21178308', Banque::lire($csv(['31/12/2025;01/01/2026;;3,05;INTERETS 2025 LIVRET ORANGE;12,00']))['lignes'])[0]['deja']);
+$check('aucune alerte pour l\'ancien numéro du même compte', $b->alertesCompte('21178308', $p, '00021178308_2.csv') === []);
+$b->importer('20351009', Banque::lire($csv(['01/02/2026;01/02/2026;;10,00;ANCIEN LIVRET;95226,73']))['lignes']);
+$cs = array_column($b->comptes(), null, 'numero');
+ksort($cs);
+$check('trois comptes, anciens numéros regroupés', array_map('strval', array_keys($cs)) === ['21178301', '21178308', '21178309'], implode(', ', array_keys($cs)));
+$check('solde du livret = celui du numéro actuel, le plus récent', $cs['21178309']['solde'] === 85000.73 && $cs['21178309']['anciens'] === ['20351009'] && $cs['21178309']['lignes'] === 2);
+$check('mêmes lignes par l\'ancien et le nouveau numéro', count($b->lignes('20351009', null)) === 2 && count($b->lignes('21178309', null)) === 2);
+$cp = $b->comptable(['du' => '2025-09-01', 'au' => '2026-08-31', 'cle' => 's24', 'libelle' => '']);
+$check('export du comptable : comptes actuels seulement', array_column($cp['comptes'], 'numero') === ['21178301', '21178308', '21178309'], json_encode(array_column($cp['comptes'], 'numero')));
+$check('contrôle : trou entre ancien et nouveau numéro signalé', (bool) array_filter($b->controles(null)['soldes'], static fn ($x) => $x['numero_compte'] === '21178309'));
+$check('remises : comptes actuels seulement', !array_intersect((new \Ascs\Domain\Remises($pdo))->comptesBancaires(), ['20351008', '20351009']));
 
 echo "Remises de chèques dans l'aperçu\n";
 $pdo->exec("INSERT INTO remise (id, date_pose, date_depot, numero, numero_compte, cree_le, cree_par, etat_banque) VALUES

@@ -95,7 +95,7 @@ final class BanqueController
     public function index(array $p): string
     {
         $comptes = $this->b->comptes();
-        $numero = (string) ($_GET['compte'] ?? ($comptes[0]['numero'] ?? ''));
+        $numero = Banque::actuel((string) ($_GET['compte'] ?? ($comptes[0]['numero'] ?? '')));
         $filtre = in_array($_GET['filtre'] ?? '', ['a_ventiler', 'credit', 'debit'], true) ? $_GET['filtre'] : '';
         $q = trim((string) ($_GET['q'] ?? ''));
         $cle = (string) ($_GET['p'] ?? (isset($_GET['toutes']) ? 'toutes' : ''));

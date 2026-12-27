@@ -70,7 +70,7 @@ final class RemiseController
             return $this->app->render('erreur', ['titre' => 'Remise introuvable', 'message' => 'Cette remise n\'existe pas ou a été supprimée.'], 'Introuvable', 'accueil', 404);
         }
         return $this->app->render('remises/fiche', [
-            'r' => $r, 'ventilation' => $this->rem->ventilation((int) $r['id']), 'comptes' => $this->rem->comptesBancaires(),
+            'r' => $r, 'ventilation' => $this->rem->ventilation((int) $r['id']), 'comptes' => $this->rem->comptesBancaires($r['numero_compte'] ?: null),
         ], 'Remise de chèques');
     }
 

@@ -28,7 +28,7 @@ foreach ($lignes as $l) { (float) $l['valeur'] > 0 ? $totC += (float) $l['valeur
         <button class="btn" type="submit">Enregistrer</button>
     </form>
 </details>
-<p class="contexte">Solde au <?= e(dfr($courant['derniere'])) ?> : <strong><?= $courant['solde'] !== null ? e(money($courant['solde'])) : '—' ?></strong> · <?= (int) $courant['lignes'] ?> opérations en tout.</p>
+<p class="contexte">Solde au <?= e(dfr($courant['derniere'])) ?> : <strong><?= $courant['solde'] !== null ? e(money($courant['solde'])) : '—' ?></strong> · <?= (int) $courant['lignes'] ?> opérations en tout<?= $courant['anciens'] ? ' · ancien numéro ' . e(implode(', ', $courant['anciens'])) . ' compris' : '' ?>.</p>
 <?php endif; ?>
 
 <form class="filtres" method="get" action="<?= e(url('/banque')) ?>">
