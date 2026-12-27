@@ -119,11 +119,20 @@ final class BanqueController
                 }
             }
         }
+        // Retenu pour revenir à la même liste après une ventilation (filtre, période, recherche).
+        $_SESSION['banque_liste'] = ['filtre' => $filtre, 'p' => $cle, 'q' => $q];
         return $this->app->render('banque/index', [
             'comptes' => $comptes, 'numero' => $numero, 'filtre' => $filtre, 'q' => $q, 'periodes' => $periodes, 'periode' => $periode, 'note' => $note,
             'lignes' => $lignes = ($numero !== '' ? $this->b->lignes($numero, $periode, $filtre, $q) : []),
             'justifs' => (new \Ascs\Ged\Rapprochement($this->app->pdo))->compter(array_map(static fn ($l) => (int) $l['id'], $lignes)),
         ], 'Compte bancaire', 'financier');
+    }
+
+    /** Adresse de la dernière liste affichée (filtre, période, recherche), pour ce compte. @return array<string,string> */
+    public static function liste(string $numero): array
+    {
+        $v = (array) ($_SESSION['banque_liste'] ?? []);
+        return ['compte' => Banque::actuel($numero)] + array_filter(['filtre' => (string) ($v['filtre'] ?? ''), 'p' => (string) ($v['p'] ?? ''), 'q' => (string) ($v['q'] ?? '')], static fn ($x) => $x !== '');
     }
 
     public function nommer(array $p): void
@@ -173,7 +182,7 @@ final class BanqueController
         }
         $this->app->flash('ok', 'Ventilation enregistrée.' . ($this->app->transition() ? ' Mode essai : le prochain import WinDev remettra la ventilation de WinDev.' : ''));
         $l = $this->b->ligne($id);
-        $this->app->redirect('/banque', ['compte' => $l['numero_compte'], 'filtre' => $_POST['retour_filtre'] ?? null]);
+        $this->app->redirect('/banque', self::liste((string) $l['numero_compte']));
         return null;
     }
 

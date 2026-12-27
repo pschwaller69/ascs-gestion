@@ -17,7 +17,7 @@ foreach ($lignes as $l) { (float) $l['valeur'] > 0 ? $totC += (float) $l['valeur
 
 <nav class="sous-onglets" aria-label="Comptes">
     <?php foreach ($comptes as $c): ?>
-        <a href="<?= e(url('/banque', ['compte' => $c['numero'], 'p' => $_GET['p'] ?? null])) ?>"<?= $c['numero'] === $numero ? ' aria-current="page"' : '' ?>><?= e($c['nom'] ?: 'Compte ' . $c['numero']) ?> <small><?= $c['solde'] !== null ? e(money($c['solde'])) : '' ?></small></a>
+        <a href="<?= e(url('/banque', array_filter(['compte' => $c['numero'], 'filtre' => $filtre, 'p' => $_GET['p'] ?? null]))) ?>"<?= $c['numero'] === $numero ? ' aria-current="page"' : '' ?>><?= e($c['nom'] ?: 'Compte ' . $c['numero']) ?> <small><?= $c['solde'] !== null ? e(money($c['solde'])) : '' ?></small></a>
     <?php endforeach; ?>
 </nav>
 <?php if ($courant): ?>

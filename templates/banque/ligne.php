@@ -17,13 +17,13 @@ if (!$lignes && !$l['virement_interne']) {
 $lignes = array_pad($lignes, max(3, count($lignes) + 1), ['section_principale_id' => '', 'type_compte_id' => '', 'montant' => '', 'observation' => '']);
 $lecture = false;
 ?>
-<div class="titre-page"><h1><?= $neg ? 'Dépense' : 'Recette' ?> du <?= e(dfr($l['date_operation'])) ?></h1><a class="btn" href="<?= e(url('/banque', ['compte' => $l['numero_compte']])) ?>">Compte <?= e($l['numero_compte']) ?></a></div>
+<div class="titre-page"><h1><?= $neg ? 'Dépense' : 'Recette' ?> du <?= e(dfr($l['date_operation'])) ?></h1><a class="btn" href="<?= e(url('/banque', $liste = Ascs\Web\Controllers\BanqueController::liste((string) $l['numero_compte']))) ?>"><?= ($liste['filtre'] ?? '') === 'a_ventiler' ? 'Retour à la liste à ventiler' : 'Retour au compte' ?></a></div>
 <p class="contexte"><strong><?= e(money($l['valeur'])) ?></strong> · <?= e($l['libelle']) ?></p>
 <?php if ($err): ?><p class="flash flash-erreur" role="alert"><?= e($err) ?></p><?php endif; ?>
 <?php if ($proposition && !$l['details']): ?><p class="flash flash-info"><?= isset($proposition['regle']) ? 'Ventilation proposée par la règle d\'affectation « ' . e($proposition['observation']) . ' »' : 'Ventilation proposée d\'après les opérations précédentes au même libellé' ?> : vérifiez puis enregistrez.</p><?php endif; ?>
 <?php if ($bouton): ?><p class="flash flash-info">Ventilation remplie par le bouton « <?= e($bouton) ?> » : vérifiez puis enregistrez.</p><?php endif; ?>
 <?php if ($boutons): $sugg = array_filter($boutons, static fn ($b) => $b['suggeree']); $autres = array_filter($boutons, static fn ($b) => !$b['suggeree']);
-    $lien = static fn ($b) => '<a class="btn btn-petit" href="' . e(url('/banque/ligne/' . $l['id'], array_filter(['regle' => $b['id'], 'filtre' => $_GET['filtre'] ?? null]))) . '">' . e($b['libelle']) . '</a>'; ?>
+    $lien = static fn ($b) => '<a class="btn btn-petit" href="' . e(url('/banque/ligne/' . $l['id'], ['regle' => $b['id']])) . '">' . e($b['libelle']) . '</a>'; ?>
 <section class="boutons-ventilation" aria-label="Ventilation rapide">
     <p><strong>Ventilation rapide</strong> <span class="aide">— un clic remplit la ventilation ci-dessous.</span>
         <?= $sugg ? implode(' ', array_map($lien, $sugg)) : '' ?></p>
@@ -33,7 +33,6 @@ $lecture = false;
 <?php if ($app->transition()): ?><p class="flash flash-info">Mode essai : vous pouvez modifier la ventilation pour tester. WinDev reste la référence : le prochain import WinDev remettra sa ventilation à la place.</p><?php endif; ?>
 <form class="fiche" method="post" action="<?= e(url('/banque/ligne/' . $l['id'])) ?>" id="form-ventilation" data-total="<?= e(number_format(abs((float) $l['valeur']), 2, '.', '')) ?>">
     <?= csrf_field() ?>
-    <input type="hidden" name="retour_filtre" value="<?= e((string) ($_GET['filtre'] ?? '')) ?>">
     <table class="table-ventilation">
         <thead><tr><th>Section principale</th><th>Catégorie</th><th class="num">Montant</th><th>Observation</th></tr></thead>
         <tbody>

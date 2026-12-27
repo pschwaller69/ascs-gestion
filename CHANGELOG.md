@@ -3,6 +3,10 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.42.2
+
+- Compte bancaire (demande de Patrick du 27/12/2026) : après une ventilation, retour à la même liste (« À ventiler », période, recherche) au lieu du relevé complet ; le filtre reste aussi quand on change de compte.
+
 ## 0.42.1
 
 - Contrôle des soldes : fait jour par jour. L'ordre des opérations dans une même journée ne déclenche plus de fausse alerte, y compris pour une opération ajoutée après coup.
