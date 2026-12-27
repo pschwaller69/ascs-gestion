@@ -3,6 +3,11 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.43.0
+
+- Remises passées en banque (Règlement > Remise de chèques) : les lignes « REM CHQ » du relevé sans remise sont rapprochées des chèques saisis (même date de pose, regroupés par section principale, montant exact, une seule possibilité). Après validation, les remises sont créées avec leur numéro de bordereau et les lignes ventilées par section. Lien sur chaque ligne « REM CHQ » à ventiler.
+- Correction : une remise enregistrée sur l'ancien numéro du compte courant (20351001) n'était pas retrouvée sur le nouveau (21178301).
+
 ## 0.42.2
 
 - Compte bancaire (demande de Patrick du 27/12/2026) : après une ventilation, retour à la même liste (« À ventiler », période, recherche) au lieu du relevé complet ; le filtre reste aussi quand on change de compte.

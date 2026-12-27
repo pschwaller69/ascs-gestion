@@ -43,6 +43,23 @@ final class RemiseController
         ], 'Nouvelle remise de chèques');
     }
 
+    /** Remises déjà passées en banque : lignes du relevé et chèques qui leur correspondent, à valider. */
+    public function retrouver(array $p): string
+    {
+        $r = $this->rem->rapprocher();
+        if ($r['ventilees']) {
+            $this->app->flash('ok', $r['ventilees'] . ' remise(s) déjà préparée(s) retrouvée(s) et ventilée(s).');
+        }
+        return $this->app->render('remises/retrouver', ['lignes' => $this->rem->retrouver()], 'Remises passées en banque');
+    }
+
+    public function creerRetrouvees(array $p): void
+    {
+        $r = $this->rem->creerRetrouvees(array_map('intval', (array) ($_POST['lignes'] ?? [])), (string) $this->app->user['email']);
+        $this->app->flash($r['creees'] ? 'ok' : 'erreur', $r['creees'] ? $r['creees'] . ' remise(s) créée(s), ' . $r['ventilees'] . ' ligne(s) de la banque ventilée(s) par section.' : 'Aucune ligne cochée.');
+        $this->app->redirect('/remises/retrouver');
+    }
+
     public function creer(array $p): void
     {
         $date = Input::date($_POST, 'date');

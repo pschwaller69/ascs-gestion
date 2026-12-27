@@ -248,7 +248,7 @@ final class Remises
             return null;
         }
         $total = '(SELECT COALESCE(SUM(c.montant),0) FROM remise_cheque c WHERE c.remise_id = r.id)';
-        $bonCompte = static fn ($r) => !$r['numero_compte'] || Banque::memeCompte((string) $r['numero_compte'], $numeroCompte);
+        $bonCompte = static fn ($r) => !$r['numero_compte'] || Banque::memeCompte(Banque::actuel((string) $r['numero_compte']), Banque::actuel($numeroCompte));
         if (preg_match('/REM\s+CHQ\s+N\s*0*(\d+)/i', $libelle, $m)) {
             $st = $this->pdo->query("SELECT r.id, r.numero, r.numero_compte, r.date_pose, $total AS total FROM remise r WHERE r.numero IS NOT NULL AND r.numero <> ''");
             foreach ($st->fetchAll() as $r) {
@@ -278,7 +278,7 @@ final class Remises
         // Les remises déjà liées gardent leur ligne en priorité
         usort($remises, static fn ($a, $b) => [$a['compte_id'] ? 0 : 1, $a['id']] <=> [$b['compte_id'] ? 0 : 1, $b['id']]);
         foreach ($remises as $r) {
-            $bonCompte = static fn ($l) => !$r['numero_compte'] || $l['numero_compte'] === $r['numero_compte'];
+            $bonCompte = static fn ($l) => !$r['numero_compte'] || Banque::actuel((string) $l['numero_compte']) === Banque::actuel((string) $r['numero_compte']);
             $l = null;
             if ($r['numero']) {
                 $parNumero->execute(['REM CHQ%N' . $r['numero'] . '%']);
@@ -318,6 +318,144 @@ final class Remises
             $maj->execute([$l['id'], 'ventilee', $r['ventilee_le'] ?: date('Y-m-d H:i:s'), $r['id']]);
         }
         return $res;
+    }
+
+    // ------------------------------------------------------------------ remises déjà passées en banque
+
+    /**
+     * Lignes « REM CHQ » du relevé sans remise ni ventilation, avec les chèques qui les composent quand il n'y a qu'une possibilité :
+     * chèques d'une même date de pose (0 à 21 jours avant la ligne), regroupés par section principale, comme les bordereaux.
+     * @return list<array{ligne:array<string,mixed>,date:?string,cheques:list<array<string,mixed>>,sections:array<string,float>}>
+     */
+    public function retrouver(): array
+    {
+        $lignes = $this->pdo->query("SELECT c.id, c.date_operation, c.libelle, c.credit, c.numero_compte FROM compte c
+            WHERE c.libelle LIKE 'REM CHQ%' AND c.credit > 0 AND c.virement_interne = 0
+              AND NOT EXISTS (SELECT 1 FROM detail_compte d WHERE d.compte_id = c.id) AND NOT EXISTS (SELECT 1 FROM remise r WHERE r.compte_id = c.id)
+            ORDER BY c.date_operation, c.id")->fetchAll();
+        if (!$lignes) {
+            return [];
+        }
+        $poses = $this->pdo->query('SELECT DISTINCT r.date_reglement FROM reglement r WHERE ' . self::NON_REMIS . ' ORDER BY r.date_reglement DESC')->fetchAll(PDO::FETCH_COLUMN);
+        $pris = [];
+        $trouve = [];
+        $parJour = [];
+        foreach ($lignes as $l) {
+            $parJour[substr((string) $l['date_operation'], 0, 10)][(int) $l['id']] = (int) round((float) $l['credit'] * 100);
+        }
+        foreach ($parJour as $jour => $reste) {
+            $min = date('Y-m-d', strtotime($jour . ' -21 days'));
+            foreach ($poses as $pose) {
+                $p = substr((string) $pose, 0, 10);
+                if (!$reste || $p < $min) {
+                    break;
+                }
+                if ($p > $jour) {
+                    continue;
+                }
+                $tous = array_filter($this->chequesAPoser((string) $pose), static fn ($c) => !isset($pris[(int) $c['id']]) && (float) $c['montant'] > 0);
+                $sansCaution = array_filter($tous, static fn ($c) => !str_contains(mb_strtolower((string) $c['remarques']), 'caution'));
+                foreach (count($sansCaution) < count($tous) ? [$tous, $sansCaution] : [$tous] as $cheques) {
+                    $groupes = [];
+                    foreach ($cheques as $c) {
+                        if (!isset($pris[(int) $c['id']])) {
+                            $groupes[(string) $c['section_principale_id']][] = $c;
+                        }
+                    }
+                    foreach (self::associer($reste, array_map(static fn ($g) => (int) round(array_sum(array_column($g, 'montant')) * 100), $groupes)) as $id => $cles) {
+                        $ch = array_merge(...array_map(static fn ($k) => $groupes[$k], $cles));
+                        if (count($ch) > self::MAX_CHEQUES) {
+                            continue;
+                        }
+                        $trouve[$id] = ['date' => (string) $pose, 'cheques' => $ch];
+                        unset($reste[$id]);
+                        foreach ($ch as $c) {
+                            $pris[(int) $c['id']] = true;
+                        }
+                    }
+                }
+            }
+        }
+        $out = [];
+        foreach ($lignes as $l) {
+            $t = $trouve[(int) $l['id']] ?? ['date' => null, 'cheques' => []];
+            $s = [];
+            foreach ($t['cheques'] as $c) {
+                $k = (string) ($c['section_principale'] ?? '(sans section principale)');
+                $s[$k] = ($s[$k] ?? 0.0) + (float) $c['montant'];
+            }
+            ksort($s);
+            $out[] = ['ligne' => $l, 'date' => $t['date'], 'cheques' => $t['cheques'], 'sections' => $s];
+        }
+        return $out;
+    }
+
+    /**
+     * Associe des montants (id de ligne => centimes) à des groupes (clé => centimes), sans jamais choisir entre deux possibilités :
+     * un groupe seul de même montant, sinon plusieurs groupes si une seule combinaison convient.
+     * @return array<int,list<int|string>>
+     */
+    public static function associer(array $montants, array $groupes): array
+    {
+        $out = [];
+        do {
+            $change = false;
+            foreach (array_unique($montants) as $m) {
+                $ids = array_keys($montants, $m, true);
+                $cles = array_keys($groupes, $m, true);
+                if ($cles && count($cles) === count($ids)) {
+                    foreach ($ids as $i => $id) {
+                        $out[$id] = [$cles[$i]];
+                        unset($montants[$id], $groupes[$cles[$i]]);
+                    }
+                    $change = true;
+                }
+            }
+            if ($change) {
+                continue;
+            }
+            $cles = array_keys($groupes);
+            $n = count($cles);
+            if ($n < 2 || $n > 14) {
+                break;
+            }
+            $sommes = [];
+            for ($b = 1; $b < (1 << $n); $b++) {
+                $s = 0;
+                foreach ($cles as $i => $k) {
+                    $s += $b >> $i & 1 ? $groupes[$k] : 0;
+                }
+                $sommes[$s][] = $b;
+            }
+            foreach ($montants as $id => $m) {
+                if (count($sommes[$m] ?? []) === 1 && count(array_keys($montants, $m, true)) === 1) {
+                    $out[$id] = array_values(array_filter($cles, static fn ($k, $i) => (bool) ($sommes[$m][0] >> $i & 1), ARRAY_FILTER_USE_BOTH));
+                    foreach ($out[$id] as $k) {
+                        unset($groupes[$k]);
+                    }
+                    unset($montants[$id]);
+                    $change = true;
+                    break;
+                }
+            }
+        } while ($change && $montants && $groupes);
+        return $out;
+    }
+
+    /** Crée les remises retrouvées (lignes cochées) et ventile leurs lignes. @param list<int> $ids @return array{creees:int,ventilees:int} */
+    public function creerRetrouvees(array $ids, string $par): array
+    {
+        $n = 0;
+        foreach ($this->retrouver() as $x) {
+            if (!$x['cheques'] || !in_array((int) $x['ligne']['id'], $ids, true)) {
+                continue;
+            }
+            $r = $this->creer((string) $x['date'], array_column($x['cheques'], 'id'), $par, Banque::actuel((string) $x['ligne']['numero_compte']));
+            $numero = preg_match('/REM\s+CHQ\s+N\s*0*(\d+)/i', (string) $x['ligne']['libelle'], $m) ? $m[1] : null;
+            $this->pdo->prepare('UPDATE remise SET numero = ?, date_depot = ? WHERE id = ?')->execute([$numero, substr((string) $x['ligne']['date_operation'], 0, 10), $r[0]]);
+            $n++;
+        }
+        return ['creees' => $n, 'ventilees' => $this->rapprocher()['ventilees']];
     }
 
     private function ecrireVentilation(int $remiseId, int $compteId): void

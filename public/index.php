@@ -296,6 +296,8 @@ $router->post('/cautions/envoyer', [CautionController::class, 'envoyer']);
 $router->get('/remises', [RemiseController::class, 'index']);
 $router->post('/remises', [RemiseController::class, 'creer']);
 $router->post('/remises/depuis', [RemiseController::class, 'depuis']);
+$router->get('/remises/retrouver', [RemiseController::class, 'retrouver']);
+$router->post('/remises/retrouver', [RemiseController::class, 'creerRetrouvees']);
 $router->get('/remises/nouvelle', [RemiseController::class, 'nouvelle']);
 $router->get('/remises/{id}', [RemiseController::class, 'fiche']);
 $router->post('/remises/{id}', [RemiseController::class, 'enregistrer']);

@@ -19,6 +19,7 @@ $lecture = false;
 ?>
 <div class="titre-page"><h1><?= $neg ? 'Dépense' : 'Recette' ?> du <?= e(dfr($l['date_operation'])) ?></h1><a class="btn" href="<?= e(url('/banque', $liste = Ascs\Web\Controllers\BanqueController::liste((string) $l['numero_compte']))) ?>"><?= ($liste['filtre'] ?? '') === 'a_ventiler' ? 'Retour à la liste à ventiler' : 'Retour au compte' ?></a></div>
 <p class="contexte"><strong><?= e(money($l['valeur'])) ?></strong> · <?= e($l['libelle']) ?></p>
+<?php if (str_starts_with(mb_strtoupper((string) $l['libelle']), 'REM CHQ') && !$l['details']): ?><p class="flash flash-info"><a href="<?= e(url('/remises/retrouver')) ?>">Retrouver les chèques de cette remise</a> : la ventilation par section se fait toute seule.</p><?php endif; ?>
 <?php if ($err): ?><p class="flash flash-erreur" role="alert"><?= e($err) ?></p><?php endif; ?>
 <?php if ($proposition && !$l['details']): ?><p class="flash flash-info"><?= isset($proposition['regle']) ? 'Ventilation proposée par la règle d\'affectation « ' . e($proposition['observation']) . ' »' : 'Ventilation proposée d\'après les opérations précédentes au même libellé' ?> : vérifiez puis enregistrez.</p><?php endif; ?>
 <?php if ($bouton): ?><p class="flash flash-info">Ventilation remplie par le bouton « <?= e($bouton) ?> » : vérifiez puis enregistrez.</p><?php endif; ?>

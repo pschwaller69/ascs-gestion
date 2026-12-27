@@ -3,7 +3,8 @@ $etats = ['attente' => ['En attente de la banque', 'pastille-reste'], 'ventilee'
 ?>
 <div class="titre-page">
     <h1>Remises de chèques</h1>
-    <a class="btn btn-principal" href="<?= e(url('/remises/nouvelle')) ?>"><?= icon('cheque') ?> Nouvelle remise</a>
+    <div class="actions-titre"><a class="btn" href="<?= e(url('/remises/retrouver')) ?>"><?= icon('search') ?> Remises passées en banque</a>
+    <a class="btn btn-principal" href="<?= e(url('/remises/nouvelle')) ?>"><?= icon('cheque') ?> Nouvelle remise</a></div>
 </div>
 
 <h2>Chèques à remettre</h2>
