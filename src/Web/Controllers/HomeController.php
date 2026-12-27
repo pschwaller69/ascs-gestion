@@ -53,6 +53,6 @@ final class HomeController
             'comptes' => $st->comptes($sid),
             'categories' => $st->parCategorie($sid),
         ];
-        return $this->app->render('home', ['stats' => $stats, 'tb' => $tb], 'Tableau de bord');
+        return $this->app->render('home', ['stats' => $stats, 'tb' => $tb, 'releves' => (new \Ascs\Domain\RelevesBanque($pdo))->alertes()], 'Tableau de bord');
     }
 }

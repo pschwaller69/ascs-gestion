@@ -1,4 +1,4 @@
-<?php /** @var array $comptes @var ?array $apercu @var string $numero @var string $format @var array $erreurs @var array $alertes */
+<?php /** @var array $comptes @var ?array $apercu @var string $numero @var string $format @var array $erreurs @var array $alertes @var \Ascs\Domain\RelevesBanque $releves */
 $alertes ??= [];
 $nouvelles = $apercu ? array_filter($apercu, static fn ($l) => !$l['deja']) : [];
 $auto = array_filter($nouvelles, static fn ($l) => $l['proposition']);
@@ -8,6 +8,14 @@ $impayes = array_filter($nouvelles, static fn ($l) => !empty($l['impaye']));
 <div class="titre-page"><h1>Importer un relevé</h1><a class="btn" href="<?= e(url('/banque')) ?>">Compte bancaire</a></div>
 <p class="contexte">Fichier exporté depuis la banque : CSV (comme pour WinDev : date ; date de valeur ; débit ; crédit ; libellé ; solde, ou CSV avec une ligne de titres) ou OFX.
     Les opérations déjà présentes sont reconnues et ignorées ; un relevé peut donc être importé plusieurs fois sans doublon.</p>
+<p class="aide">Prochain téléchargement, au plus tard : <?= implode(' · ', array_map(static fn ($r) => e($r['nom']) . ' <strong>' . ($r['niveau'] === 'depasse' ? 'dès maintenant' : e(dfr($r['limite']))) . '</strong>', $releves->etat())) ?>.</p>
+<details class="nom-compte"><summary>Alerte de l'accueil : la banque garde <?= $releves->delai() ?> jours</summary>
+    <form method="post" action="<?= e(url('/banque/delai-releves')) ?>" class="filtres">
+        <?= csrf_field() ?>
+        <div class="champ"><label for="delai">Jours téléchargeables gratuitement</label><input type="number" id="delai" name="delai" min="10" max="730" value="<?= $releves->delai() ?>" required></div>
+        <button class="btn" type="submit">Enregistrer</button>
+    </form>
+</details>
 <form class="fiche" method="post" action="<?= e(url('/banque/import')) ?>" enctype="multipart/form-data">
     <?= csrf_field() ?>
     <div class="grille-champs">

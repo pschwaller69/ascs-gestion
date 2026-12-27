@@ -181,7 +181,7 @@ final class BanqueController
 
     public function import(array $p): string
     {
-        return $this->app->render('banque/import', ['comptes' => $this->b->comptes(), 'apercu' => null, 'numero' => '', 'format' => '', 'erreurs' => [], 'alertes' => []], 'Import d\'un relevé', 'financier');
+        return $this->app->render('banque/import', ['releves' => new \Ascs\Domain\RelevesBanque($this->app->pdo), 'comptes' => $this->b->comptes(), 'apercu' => null, 'numero' => '', 'format' => '', 'erreurs' => [], 'alertes' => []], 'Import d\'un relevé', 'financier');
     }
 
     public function lire(array $p): string
@@ -199,8 +199,11 @@ final class BanqueController
         $lu = Banque::lire((string) file_get_contents((string) $f['tmp_name']));
         $apercu = $this->b->preparer($numero, $lu['lignes']);
         $alertes = $this->b->alertesCompte($numero, $apercu, $nomFichier);
+        if (!$alertes && !array_filter($apercu, static fn ($l) => !$l['deja'])) {
+            (new \Ascs\Domain\RelevesBanque($this->app->pdo))->releveLu($numero, $apercu); // rien de nouveau : compte à jour
+        }
         $_SESSION['import_banque'] = ['numero' => $numero, 'lignes' => $lu['lignes'], 'quand' => time(), 'alertes' => $alertes];
-        return $this->app->render('banque/import', ['comptes' => $this->b->comptes(), 'apercu' => $apercu, 'numero' => $numero, 'format' => $lu['format'], 'erreurs' => $lu['erreurs'],
+        return $this->app->render('banque/import', ['releves' => new \Ascs\Domain\RelevesBanque($this->app->pdo), 'comptes' => $this->b->comptes(), 'apercu' => $apercu, 'numero' => $numero, 'format' => $lu['format'], 'erreurs' => $lu['erreurs'],
             'alertes' => $alertes] + $this->options(),
             'Import d\'un relevé', 'financier');
     }
@@ -218,9 +221,30 @@ final class BanqueController
             $this->app->redirect('/banque/import');
         }
         $r = $this->b->importer((string) $i['numero'], (array) $i['lignes']);
+        (new \Ascs\Domain\RelevesBanque($this->app->pdo))->releveLu((string) $i['numero'], (array) $i['lignes']);
         $this->app->flash('ok', sprintf('%d ligne(s) ajoutée(s), dont %d ventilée(s) automatiquement et %d remise(s) de chèques rapprochée(s) ; %d déjà présente(s).',
             $r['ajoutees'], $r['auto'], $r['remises'], $r['deja']) . ($this->app->transition() ? ' Mode essai : ces lignes disparaîtront au prochain import WinDev.' : '') . ($r['sans_saison'] ? sprintf(' %d ligne(s) hors saison ignorée(s) : créez la saison.', $r['sans_saison']) : ''));
         $this->app->redirect('/banque', ['compte' => $i['numero'], 'filtre' => 'a_ventiler']);
+    }
+
+    /** « Rien de nouveau » sur l'accueil : le compte est à jour aujourd'hui. */
+    public function releveAJour(array $p): void
+    {
+        $ok = (new \Ascs\Domain\RelevesBanque($this->app->pdo))->marquer((string) ($_POST['numero'] ?? ''));
+        $this->app->flash($ok ? 'ok' : 'erreur', $ok ? 'Compte noté à jour aujourd\'hui.' : 'Compte inconnu.');
+        $this->app->redirect('/');
+    }
+
+    public function delaiReleves(array $p): void
+    {
+        $j = (int) ($_POST['delai'] ?? 0);
+        if ($j < 10 || $j > 730) {
+            $this->app->flash('erreur', 'Délai : entre 10 et 730 jours.');
+        } else {
+            (new \Ascs\Domain\RelevesBanque($this->app->pdo))->reglerDelai($j);
+            $this->app->flash('ok', 'Délai enregistré : ' . $j . ' jours.');
+        }
+        $this->app->redirect('/banque/import');
     }
 
     public function controle(array $p): string

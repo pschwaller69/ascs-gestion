@@ -3,6 +3,12 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.42.0
+
+- Accueil : alerte pour télécharger les relevés de la banque avant qu'ils deviennent payants (demande de Patrick du 27/12/2026). La banque ne laisse télécharger que les opérations récentes : 60 jours par défaut, réglable sur la page Importer un relevé. Orange à la moitié du délai, rouge aux trois quarts ; elle disparaît quand un relevé récent du compte est lu ou importé, ou avec « Rien de nouveau ».
+- Page Importer un relevé : date limite du prochain téléchargement de chaque compte.
+- Test `tests/releves.php`.
+
 ## 0.41.1
 
 - Compte bancaire : les trois comptes de la banque, au lieu de cinq (demande de Patrick du 27/12/2026). Les numéros changés par la banque en juin 2026 (20351001, 20351008, 20351009) sont regroupés avec les actuels (21178301, 21178308, 21178309) : historique, solde, import, contrôle, justificatifs, remises et export du comptable. Les lignes gardent leur numéro d'origine, donc rien à refaire après un import WinDev.

@@ -64,7 +64,7 @@ final class Effacement
             foreach (self::tables() as $t) {
                 $this->pdo->exec('DELETE FROM ' . $this->q($t));
             }
-            $this->pdo->prepare('DELETE FROM parametre WHERE cle IN (?, ?)')->execute(['helloasso_derniere_sync', 'banque_noms']);
+            $this->pdo->prepare('DELETE FROM parametre WHERE cle IN (?, ?, ?)')->execute(['helloasso_derniere_sync', 'banque_noms', 'banque_releves']);
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();

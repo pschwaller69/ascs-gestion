@@ -176,6 +176,8 @@ $router->post('/banque/ligne/{id}', [BanqueController::class, 'ventiler']);
 $router->get('/banque/import', [BanqueController::class, 'import']);
 $router->post('/banque/import', [BanqueController::class, 'lire']);
 $router->post('/banque/import/confirmer', [BanqueController::class, 'confirmer']);
+$router->post('/banque/releve-a-jour', [BanqueController::class, 'releveAJour']);
+$router->post('/banque/delai-releves', [BanqueController::class, 'delaiReleves']);
 $router->get('/banque/controle', [BanqueController::class, 'controle']);
 $router->get('/banque/export', [BanqueController::class, 'export']);
 $router->get('/banque/regles', [BanqueController::class, 'regles']);

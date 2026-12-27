@@ -20,6 +20,16 @@ $totalG = $g['femmes'] + $g['hommes'];
 $c = $tb['comptes'];
 ?>
 <h1>Tableau de bord <small class="aide"><?= e($tb['saisons'][0]['titre'] ?? '') ?></small></h1>
+<?php foreach ($releves ?? [] as $r): $grave = $r['niveau'] !== 'bientot'; ?>
+    <form method="post" action="<?= e(url('/banque/releve-a-jour')) ?>" class="flash <?= $grave ? 'flash-erreur' : 'flash-avert' ?>">
+        <?= csrf_field() ?><input type="hidden" name="numero" value="<?= e($r['numero']) ?>">
+        <strong><?= e($r['nom']) ?> : relevé à télécharger <?= $r['niveau'] === 'depasse' ? 'dès maintenant' : 'avant le ' . e(dfr($r['limite'])) ?></strong>
+        <?php if ($r['niveau'] === 'depasse'): ?>(à jour au <?= e(dfr($r['a_jour'])) ?> ; les opérations les plus anciennes ne sont peut-être plus téléchargeables gratuitement).
+        <?php else: ?>(<?= $r['reste'] === 0 ? 'dernier jour' : 'encore ' . (int) $r['reste'] . ' jour' . ($r['reste'] > 1 ? 's' : '') ?> ; ensuite la banque le fait payer).<?php endif; ?>
+        <a href="<?= e(url('/banque/import')) ?>">Importer le relevé</a>
+        <button class="btn" type="submit" title="J'ai vérifié à la banque : aucune opération ne manque">Rien de nouveau</button>
+    </form>
+<?php endforeach; ?>
 <?php if ($stats['helloasso'] > 0): ?>
     <p class="flash flash-info"><a href="<?= e(url('/helloasso')) ?>"><?= (int) $stats['helloasso'] ?> adhésion<?= $stats['helloasso'] > 1 ? 's' : '' ?> HelloAsso à valider</a></p>
 <?php endif; ?>
