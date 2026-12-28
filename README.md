@@ -152,6 +152,8 @@ Mise en place, une fois (avec l'application Entra déjà déclarée pour les con
 
 Montants : lus avec `pdftotext` si le serveur l'a, sinon par une lecture simple des PDF produits par un logiciel. Les PDF scannés (images) n'ont pas de texte : ils sont proposés d'après le tiers de leur nom et leur date.
 
+Texte (depuis 0.44.0) : le texte lu dans les PDF ou par OCR est gardé dans la base, numéros de compte masqués, pour la recherche et pour Financier > Dossier de ventilation. Les fichiers restent dans SharePoint.
+
 ### Renommage et classement (depuis 0.29.0)
 
 Financier > Justificatifs > Classement propose un nom « JJ.MM.AA - FOURNISSEUR - Facture n° » et le dossier du mois pour les scans déposés dans `Compte/A CLASSER` (à créer dans SharePoint ; autre chemin : `GED_A_CLASSER`), et un nom pour les fichiers hors règle ou mal datés. Rien n'est fait sans validation ; chaque opération est annulable.

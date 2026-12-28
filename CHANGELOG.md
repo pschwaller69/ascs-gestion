@@ -3,6 +3,14 @@
 Chaque livraison porte un numéro (fichier `VERSION`, nom du zip `ascs-X.Y.Z.zip`, rappel dans le rapport d'import).
 `X` = bascule majeure, `Y` = nouvelle fonctionnalité, `Z` = correction ou ajustement.
 
+## 0.44.0
+
+- Dossier de ventilation (demande de Patrick du 28/12/2026, pour Claude dans Chrome) : Financier > Banque. Dix opérations à ventiler par page, avec la ventilation proposée, les opérations semblables déjà ventilées, les documents probables et le début de leur texte. Rien n'est enregistré depuis cette page. Remises de chèques à part.
+- Justificatifs : bouton « Texte » pour lire un document sans ouvrir SharePoint, « Voir le fichier » (PDF ou image), et « Lire ce document par OCR » pour un scan (dans la limite des pages gratuites du mois). La recherche porte aussi sur le texte des documents.
+- Page d'une opération : cases « Relier aussi un justificatif » enregistrées avec la ventilation, et bouton « Enregistrer et ouvrir la suivante ».
+- Le texte des documents est gardé dans la base (nouvelle table ged_texte, 15 000 caractères au plus), numéros de compte et de carte bancaires masqués. Les PDF déjà lus sont repris par la tâche planifiée.
+- Correction : un libellé contenant « frais » dans un mot (PANIFRAIS) faisait proposer la facture de commissions.
+
 ## 0.43.1
 
 - Justificatifs : après « Effacer toutes les données », l'index SharePoint ne reprenait que les documents modifiés depuis (37 au lieu de plus de 800). Il est maintenant relu en entier, une fois, au prochain passage de la tâche planifiée.

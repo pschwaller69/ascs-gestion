@@ -705,3 +705,13 @@ input, select, textarea { max-width: 100%; }
     .feuille-tarifs { max-width: none; }
     .table-tarifs thead th, .table-tarifs tr.famille th, .table-tarifs .col-red { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* Dossier de ventilation et texte des justificatifs (0.44.0) */
+.texte-doc { white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.45 ui-monospace, Consolas, monospace; background: var(--bg, #f6f7f8); border: 1px solid var(--line); padding: .6rem .8rem; margin: .4rem 0; }
+.dossier-op { margin-bottom: 1.25rem; }
+.dossier-op h3 { margin: .9rem 0 .3rem; font-size: 1rem; }
+.dossier-op ul { margin: .2rem 0; padding-left: 1.2rem; }
+.doc-probable { border-top: 1px solid var(--line); padding: .4rem 0; }
+.docs-ventilation { border: 1px solid var(--line); margin: .8rem 0; }
+.docs-ventilation label { display: block; padding: .2rem 0; }
+.docs-ventilation input { width: auto; min-height: 0; }
+.image-doc { max-width: 100%; height: auto; }

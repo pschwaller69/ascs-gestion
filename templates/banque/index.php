@@ -9,6 +9,7 @@ foreach ($lignes as $l) { (float) $l['valeur'] > 0 ? $totC += (float) $l['valeur
     <h1>Compte bancaire</h1>
     <div class="actions-titre">
         <a class="btn btn-principal" href="<?= e(url('/banque/import')) ?>"><?= icon('upload') ?> Importer un relevé</a>
+        <?php if ($nbV): ?><a class="btn" href="<?= e(url('/banque/dossier', ['compte' => $numero, 'p' => $periode['cle'] ?? 'toutes'])) ?>"><?= icon('layers') ?> Dossier de ventilation</a><?php endif; ?>
         <a class="btn" href="<?= e(url('/banque/export')) ?>"><?= icon('download') ?> Export pour le comptable</a>
         <a class="btn" href="<?= e(url('/justificatifs/sans', ['compte' => $numero, 'p' => $periode['cle'] ?? null])) ?>"><?= icon('file') ?> Sans justificatif</a>
     </div>

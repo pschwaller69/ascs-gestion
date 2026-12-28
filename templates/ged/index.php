@@ -46,7 +46,7 @@
         <?php foreach ($resultats as $d): ?>
             <tr>
                 <td><?= $d['date_doc'] ? e((int) $d['date_approchee'] ? substr(dfr((string) $d['date_doc']), 3) : dfr((string) $d['date_doc'])) : '—' ?></td>
-                <td><?php if ($d['web_url']): ?><a href="<?= e((string) $d['web_url']) ?>" target="_blank" rel="noopener"><?= e((string) $d['nom']) ?></a><?php else: ?><?= e((string) $d['nom']) ?><?php endif; ?>
+                <td><?php if ($d['web_url']): ?><a href="<?= e((string) $d['web_url']) ?>" target="_blank" rel="noopener"><?= e((string) $d['nom']) ?></a><?php else: ?><?= e((string) $d['nom']) ?><?php endif; ?> <a class="btn btn-petit" href="<?= e(url('/justificatifs/' . $d['item_id'] . '/texte')) ?>">Texte</a>
                     <?php if ($d['ocr_fournisseur'] || $d['ocr_total']): ?><br><small class="aide">OCR : <?= e(implode(' · ', array_filter([(string) $d['ocr_fournisseur'], $d['ocr_date'] ? dfr((string) $d['ocr_date']) : '', $d['ocr_numero'] ? 'n° ' . $d['ocr_numero'] : '', $d['ocr_total'] ? money($d['ocr_total']) : '']))) ?></small><?php endif; ?></td>
                 <td><small><?= e(dirname((string) $d['chemin'])) ?></small></td>
                 <td><?php foreach ($operations[(string) $d['item_id']] ?? [] as $o): ?>

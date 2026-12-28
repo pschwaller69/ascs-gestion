@@ -119,7 +119,7 @@ final class Rapprochement
     /* ---------- Recherche ---------- */
 
     /**
-     * Recherche dans les justificatifs indexés : mots du nom ou du chemin, montant (lu dans le PDF ou le nom), dates.
+     * Recherche dans les justificatifs indexés : mots du nom, du chemin ou du texte, montant (lu dans le PDF ou le nom), dates.
      * @return list<array<string,mixed>>
      */
     public function rechercher(string $q, ?float $montant = null, ?string $du = null, ?string $au = null, int $limite = 100): array
@@ -130,8 +130,9 @@ final class Rapprochement
             if ($mot === '') {
                 continue;
             }
-            $w[] = "(e.chemin LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM ged_ocr o WHERE o.item_id = e.item_id AND (o.fournisseur LIKE ? ESCAPE '!' OR o.numero LIKE ? ESCAPE '!')))";
-            array_push($a, Input::like($mot), Input::like($mot), Input::like($mot));
+            $w[] = "(e.chemin LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM ged_ocr o WHERE o.item_id = e.item_id AND (o.fournisseur LIKE ? ESCAPE '!' OR o.numero LIKE ? ESCAPE '!'))
+                OR EXISTS (SELECT 1 FROM ged_texte t WHERE t.item_id = e.item_id AND t.texte LIKE ? ESCAPE '!'))";
+            array_push($a, Input::like($mot), Input::like($mot), Input::like($mot), Input::like($mot));
         }
         if ($montant !== null && $montant > 0) {
             $w[] = '(e.montant_nom = ? OR EXISTS (SELECT 1 FROM ged_montant m WHERE m.item_id = e.item_id AND m.montant = ?))';
@@ -295,7 +296,7 @@ final class Rapprochement
         $dOp = strtotime(substr((string) $l['date_operation'], 0, 10));
         $libMaj = Nom::sansAccents(mb_strtoupper($lib));
         $remise = (bool) preg_match('/\bREM\s*CHQ|\bREMISE/', $libMaj);
-        $frais = (bool) preg_match('/COMMISSION|FRAIS|COTIS/', $libCompact);
+        $frais = (bool) preg_match('/\b(?:COMMISSIONS?|FRAIS|COTIS\w*)\b/', $libMaj);
         $out = [];
         foreach ($pool as $doc) {
             $score = 0;

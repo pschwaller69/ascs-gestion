@@ -171,6 +171,7 @@ $router->post('/desinscription/{jeton}', [MailingController::class, 'desinscrire
 $router->get('/mailing', [MailingController::class, 'index']);
 $router->get('/banque', [BanqueController::class, 'index']);
 $router->post('/banque/nom', [BanqueController::class, 'nommer']);
+$router->get('/banque/dossier', [BanqueController::class, 'dossier']);
 $router->get('/banque/ligne/{id}', [BanqueController::class, 'ligne']);
 $router->post('/banque/ligne/{id}', [BanqueController::class, 'ventiler']);
 $router->get('/banque/import', [BanqueController::class, 'import']);
@@ -194,6 +195,9 @@ $router->post('/justificatifs/sans', [GedController::class, 'relierSurs']);
 $router->get('/justificatifs/classement', [GedController::class, 'classement']);
 $router->post('/justificatifs/classement', [GedController::class, 'classer']);
 $router->post('/justificatifs/classement/{id}/annuler', [GedController::class, 'annulerClassement']);
+$router->get('/justificatifs/{item}/texte', [GedController::class, 'texte']);
+$router->get('/justificatifs/{item}/fichier', [GedController::class, 'fichier']);
+$router->post('/justificatifs/{item}/ocr', [GedController::class, 'ocr']);
 $router->get('/reporting/adherents', [ReportingController::class, 'adherents']);
 $router->get('/reporting/sections', [ReportingController::class, 'sections']);
 $router->get('/reporting/courbe', [ReportingController::class, 'courbe']);

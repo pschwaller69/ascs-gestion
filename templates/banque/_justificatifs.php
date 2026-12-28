@@ -5,9 +5,10 @@ $lienDoc = static function (array $d): string {
         return '<em>document retiré de SharePoint</em>';
     }
     $titre = e(dirname((string) $d['chemin']));
-    return $d['web_url']
+    $lire = ' <a class="btn btn-petit" href="' . e(url('/justificatifs/' . $d['item_id'] . '/texte')) . '">Texte</a>';
+    return ($d['web_url']
         ? '<a href="' . e((string) $d['web_url']) . '" target="_blank" rel="noopener" title="' . $titre . '">' . e($nom) . '</a>'
-        : '<span title="' . $titre . '">' . e($nom) . '</span>';
+        : '<span title="' . $titre . '">' . e($nom) . '</span>') . $lire;
 };
 $formRelier = static function (string $item, string $libelle) use ($l): string {
     return '<form method="post" action="' . e(url('/banque/ligne/' . $l['id'] . '/justificatif')) . '" class="en-ligne">' . csrf_field()
@@ -54,7 +55,7 @@ $formRelier = static function (string $item, string $libelle) use ($l): string {
         <?php endif; ?>
 
         <form class="filtres" method="get" action="<?= e(url('/banque/ligne/' . $l['id'])) ?>#justificatifs">
-            <div class="champ"><label for="jq">Chercher un document</label><input type="search" id="jq" name="jq" value="<?= e($justif['jq']) ?>" placeholder="Mot du nom ou du dossier (FREE, 2026-2027…)"></div>
+            <div class="champ"><label for="jq">Chercher un document</label><input type="search" id="jq" name="jq" value="<?= e($justif['jq']) ?>" placeholder="Mot du nom, du dossier ou du texte"></div>
             <div class="champ"><label for="jm">Montant</label><input id="jm" name="jm" value="<?= e($justif['jm']) ?>" inputmode="decimal" size="9" placeholder="<?= e(number_format(abs((float) $l['valeur']), 2, ',', '')) ?>"></div>
             <button class="btn" type="submit"><?= icon('search') ?> Chercher</button>
         </form>

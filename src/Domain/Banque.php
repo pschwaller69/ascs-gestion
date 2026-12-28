@@ -437,6 +437,46 @@ final class Banque
         return $empreinte($modeles[0]) === $empreinte($modeles[1]) ? $modeles[0] : null;
     }
 
+    /** @var ?list<array<string,mixed>> opérations déjà ventilées, les plus récentes d'abord */
+    private ?array $ventilees = null;
+
+    /**
+     * Opérations semblables déjà ventilées, comme modèles : même libellé (sans les chiffres) d'abord, sinon un mot distinctif commun.
+     * @return list<array<string,mixed>> lignes avec 'details' et 'meme' (même libellé)
+     */
+    public function precedentes(array $l, int $max = 3): array
+    {
+        $this->ventilees ??= $this->pdo->query('SELECT c.id, c.libelle, c.valeur FROM compte c WHERE c.virement_interne = 0
+            AND EXISTS (SELECT 1 FROM detail_compte d WHERE d.compte_id = c.id) ORDER BY c.date_operation DESC, c.id DESC')->fetchAll();
+        $cle = self::cle((string) $l['libelle']);
+        $mots = RegleBanque::motsDistinctifs((string) $l['libelle']);
+        $meme = $proches = [];
+        foreach ($this->ventilees as $c) {
+            if ((int) $c['id'] === (int) $l['id'] || ((float) $c['valeur'] < 0) !== ((float) $l['valeur'] < 0)) {
+                continue;
+            }
+            if (mb_strlen($cle) >= 6 && $cle !== 'CHEQUE' && self::cle((string) $c['libelle']) === $cle) {
+                $meme[] = (int) $c['id'];
+                if (count($meme) >= $max) {
+                    break;
+                }
+            } elseif (count($proches) < $max && array_intersect($mots, RegleBanque::motsDistinctifs((string) $c['libelle']))) {
+                $proches[] = (int) $c['id'];
+            }
+        }
+        $out = [];
+        foreach (array_slice(array_merge($meme, $proches), 0, $max) as $id) {
+            $out[] = $this->ligne($id) + ['meme' => in_array($id, $meme, true)];
+        }
+        return $out;
+    }
+
+    /** Remise de chèques : sa ventilation vient des chèques, pas d'une facture. */
+    public static function estRemise(array $l): bool
+    {
+        return str_starts_with(mb_strtoupper((string) $l['libelle']), 'REM CHQ');
+    }
+
     private static function sansAuto(string $obs): string
     {
         return trim((string) preg_replace('/\s*-?\s*Traitement Automatique fait le [\d\/]+\s*$/u', '', $obs));

@@ -142,6 +142,17 @@ $check('« bouton seulement » jamais automatique', $rb->proposition('FRAIS KMS 
 $v = \Ascs\Domain\RegleBanque::ventilation($rb->trouverParId($bt[1]['id']));
 $check('bouton partagé 60 / 40 réparti au centime', Banque::repartir($v, -50.88) === [-30.53, -20.35], json_encode(Banque::repartir($v, -50.88)));
 
+echo "Opérations semblables\n";
+$pdo->exec("INSERT INTO compte (id, saison_id, date_operation, debit, credit, valeur, numero_compte, libelle, virement_interne) VALUES
+    (9001, 25, '2026-09-10', 0, 0, -90, '21178301', 'VIR BESSON SOPHRO AOUT 26', 0), (9002, 25, '2026-10-10', 0, 0, -96, '21178301', 'VIR BESSON SOPHRO SEPT 26', 0),
+    (9003, 25, '2026-10-12', 0, 0, -50, '21178301', 'VIR INST BESSON REGUL', 0), (9004, 25, '2026-10-13', 0, 0, 96, '21178301', 'VIR BESSON SOPHRO REMB', 0)");
+$pdo->exec("INSERT INTO compte (id, saison_id, date_operation, debit, credit, valeur, numero_compte, libelle, virement_interne) VALUES (9005, 25, '2026-11-10', 0, 0, -96, '21178301', 'VIR BESSON SOPHRO SEPT 26', 0)");
+foreach ([9001 => -90, 9002 => -96, 9003 => -50, 9004 => 96] as $cid => $m) {
+    $b->insererDetail($cid, 1, $tc, (float) $m, '', '', false);
+}
+$pr = (new Banque($pdo))->precedentes($b->ligne(9005));
+$check('même libellé d\'abord, puis même prestataire, jamais l\'autre sens', array_map(static fn ($x) => (int) $x['id'], $pr) === [9002, 9003, 9001] && $pr[0]['meme'] && !$pr[1]['meme'], json_encode(array_column($pr, 'id')));
+
 @unlink("$tmp/t.sqlite");
 @rmdir($tmp);
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n";

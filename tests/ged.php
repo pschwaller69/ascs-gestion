@@ -185,6 +185,7 @@ $check('boulangerie : rien de proposé (date seule ne suffit pas)', $p === []);
 $p = $rap->propositions($pdo->query('SELECT * FROM compte WHERE id = 6')->fetch());
 $check('scan lu par OCR : total et fournisseur, proposition sûre', ($p[0]['doc']['item_id'] ?? '') === 'f-scanA' && $p[0]['sur'],
     json_encode(array_map(static fn ($x) => [$x['doc']['item_id'], $x['score'], $x['raisons']], $p), JSON_UNESCAPED_UNICODE));
+$check('PANIFRAIS n\'est pas pris pour des « frais » bancaires', !array_filter($p, static fn ($x) => $x['doc']['item_id'] === 'f-com'));
 $per = ['du' => '2026-09-01', 'au' => '2027-08-31'];
 $s = $rap->sansJustificatif('21178301', $per);
 $check('6 opérations sans justificatif', count($s) === 6, (string) count($s));
@@ -211,6 +212,33 @@ $check('par mot', count($rap->rechercher('FFTDA')) === 1);
 $check('par fournisseur lu par OCR', ($rap->rechercher('PANIFRAIS')[0]['item_id'] ?? '') === 'f-scanA');
 $check('par montant lu dans le PDF', ($rap->rechercher('', 1520.0)[0]['item_id'] ?? '') === 'f-remise');
 $check('par dates', count($rap->rechercher('', null, '2026-11-10', '2026-11-15')) === 2);
+
+echo "Texte des documents\n";
+$tx = new \Ascs\Ged\Texte($pdo, Graph::depuisConfig($cfg, false), $cfg);
+$check('texte gardé à la lecture du PDF', str_contains((string) $q("SELECT texte FROM ged_texte WHERE item_id = 'f-fftda'"), 'FFTDA Facture 0000084562'));
+$check('texte de l\'OCR gardé', str_contains((string) $q("SELECT texte FROM ged_texte WHERE item_id = 'f-scanA'"), 'PANIFRAIS'));
+$check('recherche dans le texte', ($rap->rechercher('Commissions mois')[0]['item_id'] ?? '') === 'f-com');
+$pdo->exec("DELETE FROM ged_texte WHERE item_id = 'f-com'");
+$doc = $tx->document('f-com');
+$check('document lu avant la 0.44.0 : texte demandé à l\'ouverture', $tx->lire($doc) === null && str_contains((string) $tx->lire($doc, true), '20,81') && $tx->lire($doc) !== null);
+$pdo->exec("DELETE FROM ged_texte WHERE item_id = 'f-com'");
+$i->executer(10);
+$check('ou repris par la tâche planifiée', str_contains((string) $tx->lire($doc), '20,81'));
+$check('hors des dossiers suivis : refusé', $tx->document('f-photo') === null && $tx->document('d-nov') === null);
+$t = \Ascs\Ged\Texte::propre("Facture 2026-114 du 12/11/2026\nIBAN FR76 1027 8073 0700 0203 5100 145 BIC CMCIFR2A\nRIB 10278 07307 00020351001 45\nTVA FR12345678901 Total 1 241,02 €");
+$check('numéros de compte masqués, reste gardé', !str_contains($t, '1027') && !str_contains($t, '00020351001') && str_contains($t, 'BIC CMCIFR2A') && str_contains($t, '1 241,02 €') && str_contains($t, 'FR12345678901'), $t);
+$check('texte illisible (polices codées) traité comme un scan', \Ascs\Ged\Texte::propre(str_repeat('#$%!&*"() ', 20)) === '');
+$cfgOcr = ['ocr_pages_mois' => 450] + $cfg;
+$avant = (int) $q('SELECT SUM(pages) FROM ged_ocr');
+(new Index($pdo, Graph::depuisConfig($cfg, false), $cfgOcr))->ocrUn($tx->document('f-scanA'));
+$check('OCR à la demande : relu, pages comptées', (int) $q('SELECT SUM(pages) FROM ged_ocr') === $avant + 1 && (float) $q("SELECT total FROM ged_ocr WHERE item_id = 'f-scanA'") === 48.3);
+$err = '';
+try {
+    (new Index($pdo, Graph::depuisConfig($cfg, false), ['ocr_pages_mois' => 1] + $cfg))->ocrUn($tx->document('f-scanA'));
+} catch (\RuntimeException $e) {
+    $err = $e->getMessage();
+}
+$check('OCR à la demande : quota du mois respecté', str_contains($err, 'Pages OCR gratuites'));
 
 echo "Classement\n";
 $cl = new Classement($pdo, Graph::depuisConfig($cfg, false), $cfg);

@@ -24,7 +24,7 @@ $lecture = false;
 <?php if ($proposition && !$l['details']): ?><p class="flash flash-info"><?= isset($proposition['regle']) ? 'Ventilation proposée par la règle d\'affectation « ' . e($proposition['observation']) . ' »' : 'Ventilation proposée d\'après les opérations précédentes au même libellé' ?> : vérifiez puis enregistrez.</p><?php endif; ?>
 <?php if ($bouton): ?><p class="flash flash-info">Ventilation remplie par le bouton « <?= e($bouton) ?> » : vérifiez puis enregistrez.</p><?php endif; ?>
 <?php if ($boutons): $sugg = array_filter($boutons, static fn ($b) => $b['suggeree']); $autres = array_filter($boutons, static fn ($b) => !$b['suggeree']);
-    $lien = static fn ($b) => '<a class="btn btn-petit" href="' . e(url('/banque/ligne/' . $l['id'], ['regle' => $b['id']])) . '">' . e($b['libelle']) . '</a>'; ?>
+    $lien = static fn ($b) => '<a class="btn btn-petit" href="' . e(url('/banque/ligne/' . $l['id'], array_filter(['regle' => $b['id'], 'retour' => ($_GET['retour'] ?? '') === 'dossier' ? 'dossier' : null, 'docs' => array_values(array_filter((array) ($_GET['docs'] ?? []), 'is_string'))]))) . '">' . e($b['libelle']) . '</a>'; ?>
 <section class="boutons-ventilation" aria-label="Ventilation rapide">
     <p><strong>Ventilation rapide</strong> <span class="aide">— un clic remplit la ventilation ci-dessous.</span>
         <?= $sugg ? implode(' ', array_map($lien, $sugg)) : '' ?></p>
@@ -50,7 +50,16 @@ $lecture = false;
     <p class="aide" id="reste-ventilation" aria-live="polite">Montants sans signe : <?= $neg ? 'une dépense' : 'une recette' ?> de <?= e(money(abs((float) $l['valeur']))) ?> à répartir.</p>
     <?= champ('Observation de l\'opération', 'observation', (string) $l['observation'], ['maxlength' => 255, 'readonly' => $lecture]) ?>
     <?php if ($lecture): ?><p><?= $l['virement_interne'] ? 'Virement interne (ni recette ni dépense).' : '' ?></p><?php else: ?><?= coche('Virement interne (entre deux comptes de l\'association : ni recette ni dépense)', 'virement_interne', (bool) $l['virement_interne']) ?><?php endif; ?>
-    <?php if (!$lecture): ?><div class="actions"><button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer la ventilation</button></div><?php endif; ?>
+    <?php $docsCoches = array_filter((array) ($_POST['docs'] ?? $_GET['docs'] ?? []), 'is_string');
+    if ($justif['propositions'] && !Ascs\Web\ModeTest::actif()): ?>
+    <fieldset class="docs-ventilation"><legend>Relier aussi un justificatif</legend>
+        <?php foreach ($justif['propositions'] as $pr): ?>
+        <label><input type="checkbox" name="docs[]" value="<?= e((string) $pr['doc']['item_id']) ?>"<?= attr(in_array((string) $pr['doc']['item_id'], $docsCoches, true), 'checked') ?>> <?= e((string) $pr['doc']['nom']) ?> <small class="aide"><?= $pr['sur'] ? 'sûr · ' : '' ?><?= e(implode(' · ', $pr['raisons'])) ?></small></label>
+        <?php endforeach; ?>
+    </fieldset>
+    <?php endif; ?>
+    <?php if (($_POST['retour'] ?? $_GET['retour'] ?? '') === 'dossier'): ?><input type="hidden" name="retour" value="dossier"><?php endif; ?>
+    <?php if (!$lecture): ?><div class="actions"><button type="submit" class="btn btn-principal"><?= icon('check') ?> Enregistrer la ventilation</button> <button type="submit" class="btn" name="suite" value="1">Enregistrer et ouvrir la suivante</button></div><?php endif; ?>
 </form>
 <?php if ($l['details'] && !$l['virement_interne']): ?><p><a class="btn btn-petit" href="<?= e(url('/banque/regles', ['depuis' => $l['id']])) ?>#formulaire"><?= icon('plus') ?> Faire un bouton de cette ventilation</a> <span class="aide">pour la retrouver en un clic sur les prochaines opérations.</span></p><?php endif; ?>
 <?php if ($l['ligne_import']): ?><p class="aide">Ligne du relevé : <code><?= e($l['ligne_import']) ?></code></p><?php endif; ?>

@@ -455,6 +455,12 @@ final class Schema
                 'pk' => ['item_id'],
                 'index' => [['quand']],
             ],
+            // Texte des justificatifs (PDF ou OCR), numéros de compte masqués : lecture et recherche sans ouvrir SharePoint.
+            // Texte vide = document sans texte lisible (scan pas encore passé à l'OCR).
+            'ged_texte' => [
+                'cols' => ['item_id' => 'str:64', 'source' => 'str:5', 'texte' => 'text', 'lu_le' => 'datetime'],
+                'pk' => ['item_id'],
+            ],
             // Journal des renommages et déplacements faits dans SharePoint par l'application (annulables)
             'ged_classement' => [
                 'cols' => [

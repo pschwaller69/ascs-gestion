@@ -135,6 +135,59 @@ final class BanqueController
         return ['compte' => Banque::actuel($numero)] + array_filter(['filtre' => (string) ($v['filtre'] ?? ''), 'p' => (string) ($v['p'] ?? ''), 'q' => (string) ($v['q'] ?? '')], static fn ($x) => $x !== '');
     }
 
+    /**
+     * Dossier de ventilation : pour chaque opération à ventiler, tout ce qui sert à décider sur une seule page
+     * (ventilation proposée, opérations semblables, documents probables avec le début de leur texte).
+     */
+    public function dossier(array $p): string
+    {
+        @set_time_limit(120);
+        $comptes = $this->b->comptes();
+        $numero = Banque::actuel((string) ($_GET['compte'] ?? ($comptes[0]['numero'] ?? '')));
+        $cle = (string) ($_GET['p'] ?? 'toutes');
+        $periode = $this->b->periode($cle);
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $toutes = $numero !== '' ? $this->b->lignes($numero, $periode, 'a_ventiler', $q) : [];
+        $liste = array_values(array_filter($toutes, static fn ($l) => !Banque::estRemise($l)));
+        $parPage = 10;
+        $page = max(1, min((int) ($_GET['page'] ?? 1), (int) ceil(count($liste) / $parPage) ?: 1));
+        $_SESSION['banque_dossier'] = array_filter(['compte' => $numero, 'p' => $cle, 'q' => $q, 'page' => $page > 1 ? (string) $page : ''], static fn ($x) => $x !== '');
+
+        $r = new \Ascs\Ged\Rapprochement($this->app->pdo);
+        $textes = new \Ascs\Ged\Texte($this->app->pdo);
+        $regles = new \Ascs\Domain\RegleBanque($this->app->pdo);
+        $fin = microtime(true) + 20; // les textes jamais lus sont demandés à SharePoint pendant 20 s au plus
+        $fiches = [];
+        foreach (array_slice($liste, ($page - 1) * $parPage, $parPage) as $l) {
+            $liens = $r->liens((int) $l['id']);
+            $docs = [];
+            foreach ($r->propositions($l, 3) as $x) {
+                $docs[] = $x + ['texte' => $textes->lire($x['doc'], microtime(true) < $fin)];
+            }
+            $fiches[] = ['ligne' => $l, 'liens' => $liens, 'docs' => $docs, 'proposition' => $this->b->proposition((string) $l['libelle'], (float) $l['valeur']),
+                'boutons' => array_values(array_filter($regles->boutons((string) $l['libelle']), static fn ($b) => $b['suggeree'])), 'precedentes' => $this->b->precedentes($l),
+                'mots' => array_slice(\Ascs\Domain\RegleBanque::motsDistinctifs((string) $l['libelle']), 0, 1)];
+        }
+        return $this->app->render('banque/dossier', ['comptes' => $comptes, 'numero' => $numero, 'periodes' => $this->b->periodes(), 'cle' => $periode ? $cle : 'toutes', 'q' => $q,
+            'total' => count($liste), 'remises' => count($toutes) - count($liste), 'page' => $page, 'parPage' => $parPage, 'fiches' => $fiches,
+            'etat' => \Ascs\Ged\Index::configure() ? (new \Ascs\Ged\Index($this->app->pdo))->etat() : null] + $this->options(), 'Dossier de ventilation', 'financier');
+    }
+
+    /** Opération suivante à ventiler dans la dernière liste affichée (hors remises de chèques), sinon la première qui reste. */
+    private function suivante(array $l): ?int
+    {
+        $v = self::liste((string) $l['numero_compte']);
+        $reste = array_values(array_filter($this->b->lignes((string) $l['numero_compte'], $this->b->periode((string) ($v['p'] ?? '')), 'a_ventiler', (string) ($v['q'] ?? '')),
+            static fn ($x) => !Banque::estRemise($x) && (int) $x['id'] !== (int) $l['id']));
+        $rang = static fn ($x) => substr((string) $x['date_operation'], 0, 10) . sprintf('%012d', (int) $x['id']);
+        foreach ($reste as $x) {
+            if ($rang($x) < $rang($l)) {
+                return (int) $x['id'];
+            }
+        }
+        return $reste ? (int) $reste[0]['id'] : null;
+    }
+
     public function nommer(array $p): void
     {
         $this->b->nommer((string) ($_POST['numero'] ?? ''), (string) ($_POST['nom'] ?? ''));
@@ -180,8 +233,21 @@ final class BanqueController
             return $this->app->render('banque/ligne', ['l' => $l, 'proposition' => null, 'err' => $err, 'saisie' => $lignes, 'justif' => GedController::bloc($this->app, $l)]
                 + $this->options(), 'Ligne bancaire', 'financier', 422);
         }
-        $this->app->flash('ok', 'Ventilation enregistrée.' . ($this->app->transition() ? ' Mode essai : le prochain import WinDev remettra la ventilation de WinDev.' : ''));
+        $relies = 0;
+        if (!\Ascs\Web\ModeTest::actif($this->app->pdo)) {
+            $r = new \Ascs\Ged\Rapprochement($this->app->pdo);
+            foreach (array_slice(array_filter((array) ($_POST['docs'] ?? []), 'is_string'), 0, 10) as $item) {
+                $relies += (int) $r->relier($id, $item, (string) ($this->app->user['email'] ?? ''));
+            }
+        }
+        $this->app->flash('ok', 'Ventilation enregistrée.' . ($relies ? ' ' . $relies . ' justificatif(s) relié(s).' : '') . ($this->app->transition() ? ' Mode essai : le prochain import WinDev remettra la ventilation de WinDev.' : ''));
         $l = $this->b->ligne($id);
+        if (!empty($_POST['suite']) && ($n = $this->suivante($l))) {
+            $this->app->redirect('/banque/ligne/' . $n);
+        }
+        if (($_POST['retour'] ?? '') === 'dossier') {
+            $this->app->redirect('/banque/dossier', (array) ($_SESSION['banque_dossier'] ?? []));
+        }
         $this->app->redirect('/banque', self::liste((string) $l['numero_compte']));
         return null;
     }

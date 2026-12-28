@@ -189,6 +189,56 @@ final class GedController
         $this->app->redirect('/justificatifs/classement', ['vue' => $_POST['vue'] ?? null, 'saison' => $_POST['saison'] ?? null]);
     }
 
+    private function document(array $p): array
+    {
+        $doc = (new \Ascs\Ged\Texte($this->app->pdo))->document((string) $p['item']);
+        if (!$doc) {
+            $this->app->flash('erreur', 'Document introuvable (retiré de SharePoint ou hors des dossiers suivis).');
+            $this->app->redirect('/justificatifs');
+        }
+        return $doc;
+    }
+
+    /** Texte d'un justificatif, pour le lire sans ouvrir SharePoint. */
+    public function texte(array $p): string
+    {
+        $doc = $this->document($p);
+        return $this->app->render('ged/texte', ['doc' => $doc, 'texte' => (new \Ascs\Ged\Texte($this->app->pdo))->lire($doc, true),
+            'operations' => $this->r->operationsDe((string) $doc['item_id']), 'ocr' => (new Index($this->app->pdo))->etatOcr()], 'Texte du document', 'financier');
+    }
+
+    /** Le fichier lui-même (PDF ou image), lu dans SharePoint par l'application. */
+    public function fichier(array $p): ?string
+    {
+        $doc = $this->document($p);
+        $type = \Ascs\Ged\Texte::TYPES[\Ascs\Ged\Texte::extension($doc)] ?? null;
+        try {
+            $contenu = $type ? (new \Ascs\Ged\Texte($this->app->pdo))->contenu($doc, 20_000_000) : null;
+        } catch (\RuntimeException) {
+            $contenu = null;
+        }
+        if ($contenu === null) {
+            $this->app->flash('erreur', 'Fichier non affichable ici : ouvrez-le dans SharePoint.');
+            $this->app->redirect('/justificatifs/' . $doc['item_id'] . '/texte');
+        }
+        header('Content-Type: ' . $type);
+        header("Content-Disposition: inline; filename*=UTF-8''" . rawurlencode((string) $doc['nom']));
+        return $contenu;
+    }
+
+    public function ocr(array $p): void
+    {
+        $doc = $this->document($p);
+        @set_time_limit(180);
+        try {
+            (new Index($this->app->pdo))->ocrUn($doc);
+            $this->app->flash('ok', 'Document lu par OCR.');
+        } catch (\RuntimeException $e) {
+            $this->app->flash('erreur', $e->getMessage());
+        }
+        $this->app->redirect('/justificatifs/' . $doc['item_id'] . '/texte');
+    }
+
     /** Bloc « Justificatifs » de la page d'une opération : liens, propositions, recherche. @return array<string,mixed> */
     public static function bloc(App $app, array $l): array
     {
